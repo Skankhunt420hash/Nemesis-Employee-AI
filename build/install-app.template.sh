@@ -103,6 +103,9 @@ __PATCH__
 base64 -d > "$TMP/patch-serve.js" <<'__PATCHSERVE__'
 @@PATCHSERVE@@
 __PATCHSERVE__
+base64 -d > "$TMP/patch-schutz.js" <<'__PATCHSCHUTZ__'
+@@PATCHSCHUTZ@@
+__PATCHSCHUTZ__
 node --check "$TMP/nemesis-app.js" 2>/dev/null || { nein "Installer beschaedigt. Nochmal herunterladen."; exit 1; }
 grep -q "Nemesis Lab" "$TMP/nemesis-app.html" || { nein "App-Datei beschaedigt. Nochmal herunterladen."; exit 1; }
 [ -f "$ORDNER/nemesis-serve.js" ] || { nein "nemesis-serve.js fehlt. Erst den Haupt-Installer (install.sh) laufen lassen."; exit 1; }
@@ -124,6 +127,14 @@ case "$ERG2" in
          if node --check "$TMP/serve-probe.js" 2>/dev/null; then mv "$ORDNER/nemesis-serve.js.neu" "$ORDNER/nemesis-serve.js"; ok "Kunden-Chat: faellt Claude aus, antwortet automatisch das Ausweichmodell"
          else rm -f "$ORDNER/nemesis-serve.js.neu"; info "Ausweichmodell nicht eingebaut (Syntax), Kunden-Chat bleibt wie er war"; fi ;;
   *)     info "Kunden-Datei sieht anders aus, Ausweichmodell nicht eingebaut (Kunden-Chat bleibt wie er war)" ;;
+esac
+ERG3=$(node "$TMP/patch-schutz.js" "$ORDNER/nemesis-serve.js" 2>/dev/null)
+case "$ERG3" in
+  SCHON) ok "Zugangssperre: oeffentliche Seiten sind schon freigegeben" ;;
+  OK)    cp "$ORDNER/nemesis-serve.js.neu" "$TMP/schutz-probe.js"
+         if node --check "$TMP/schutz-probe.js" 2>/dev/null; then cp "$ORDNER/nemesis-serve.js" "$BK/nemesis-serve.js.vor-schutz" 2>/dev/null; mv "$ORDNER/nemesis-serve.js.neu" "$ORDNER/nemesis-serve.js"; ok "Zugangssperre: Gast-Chat, Apps, Stripe, Kunden-Zentrale und Worker-Anschluss von aussen erreichbar (pruefen ihre Rechte selbst)"
+         else rm -f "$ORDNER/nemesis-serve.js.neu"; info "Zugangssperre nicht geaendert (Syntax), bleibt wie sie war"; fi ;;
+  *)     info "Zugangssperre sieht anders aus, nicht geaendert" ;;
 esac
 ok "Syntax sauber"
 

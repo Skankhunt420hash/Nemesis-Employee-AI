@@ -53,6 +53,13 @@ test("Kernfunktionen erreichbar: Lab, Zentrale, Modelle, Betriebe, Schloss", asy
   assert.strictEqual((await get("/zentrale/api/integrationen")).s, 401);
   const m = JSON.parse((await get(Z + "/zentrale/api/modelle")).t); assert.strictEqual(m.modelle.modus, "free");
 });
+test("Von aussen (wie ueber Caddy): oeffentliche Seiten erreichbar, Interna gesperrt", async () => {
+  const aussen = { headers: { "X-Forwarded-For": "203.0.113.9" } };
+  for (const p of ["/zentrale", "/health"]) assert.strictEqual((await get(p, aussen)).s, 200, p);
+  for (const p of ["/b/kein-betrieb/chat", "/x/keine-app/", "/pay/stripe"]) assert.notStrictEqual((await get(p, aussen)).s, 401, p + " darf nicht an der Sperre scheitern");
+  for (const p of ["/app", "/llm/status", "/state", "/zentrale/api/system", "/zentrale/api/integrationen", "/bg/status"]) assert.strictEqual((await get(p, aussen)).s, 401, p + " muss gesperrt bleiben");
+  assert.strictEqual((await get("/k/" + ZUGANG + "/app", aussen)).s, 200, "Betreiber-Pfad funktioniert von aussen");
+});
 test("Kunden-Chat-Schutz: ohne Claude-Freigabe auf Gratis-Rotation (Prozess-Umgebung)", async () => {
   const r = await get("/k/" + ZUGANG + "/llm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "hi" }] }) });
   assert.ok([503, 429, 403].includes(r.s), "ohne Schluessel kein Modell, aber kein Absturz: " + r.s + " " + r.t.slice(0, 200));

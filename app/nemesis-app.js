@@ -461,7 +461,7 @@ const ICON = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect 
 
 /* ---------- Zweites Schloss ---------- */
 const OEFFENTLICH = [/^\/pay\/stripe$/, /^\/$/, /^\/health$/, /^\/embed\.js$/, /^\/api\/chat$/, /^\/api\/agent\/[^/]+$/,
-                     /^\/zentrale(\/.*)?$/, /^\/a\/[^/]+\/?$/, /^\/b\/[a-z0-9][a-z0-9-]{2,40}(\/.*)?$/, /^\/x\/[a-z0-9][a-z0-9-]{2,40}(\/.*)?$/, /^\/p\/[a-z0-9_-]+\/[a-z0-9-]+\/?$/, /^\/favicon\.ico$/, /^\/robots\.txt$/];
+                     /^\/zentrale(\/.*)?$/, /^\/a\/[^/]+\/?$/, /^\/b\/[a-z0-9][a-z0-9-]{2,40}(\/.*)?$/, /^\/x\/[a-z0-9][a-z0-9-]{2,40}(\/.*)?$/, /^\/p\/[a-z0-9_-]+\/[a-z0-9-]+\/?$/, /^\/favicon\.ico$/, /^\/robots\.txt$/, /^\/worker\/[a-z]+$/];
 function vonAussen(req) {
   const h = req.headers || {};
   if (h["x-forwarded-for"] || h["x-real-ip"] || h["x-forwarded-proto"] || h["forwarded"]) return true;

@@ -590,8 +590,11 @@ main{max-width:520px}h1{font:600 38px/1.1 "Iowan Old Style",Palatino,Georgia,ser
    Oeffentlich bleiben nur die Teile, die Gaeste brauchen.
    =========================================================== */
 
+/* NEMESIS-OEFFENTLICH-V2 */
 const OEFFENTLICH = [/^\/$/, /^\/health$/, /^\/embed\.js$/, /^\/api\/chat$/,
-                     /^\/api\/agent\/[^/]+$/, /^\/a\/[^/]+\/?$/, /^\/favicon\.ico$/, /^\/robots\.txt$/];
+                     /^\/api\/agent\/[^/]+$/, /^\/a\/[^/]+\/?$/, /^\/favicon\.ico$/, /^\/robots\.txt$/,
+                     /^\/pay\/stripe$/, /^\/b\/[a-z0-9][a-z0-9-]{2,40}(\/.*)?$/, /^\/x\/[a-z0-9][a-z0-9-]{2,40}(\/.*)?$/,
+                     /^\/p\/[a-z0-9_-]+\/[a-z0-9-]+\/?$/, /^\/zentrale(\/.*)?$/, /^\/worker\/[a-z]+$/];
 
 function schutz(req, res, url, CORS) {
   const zugang = process.env.NEMESIS_ZUGANG;
