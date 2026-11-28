@@ -1,6 +1,8 @@
 # Testbericht (tatsächliche Ergebnisse)
 
-**Letzter Lauf: 24.11.2026 (nach Phase 2).** `npm test`: **71 bestanden, 0 fehlgeschlagen, 0 übersprungen** (≈55 s).
+**Letzter Lauf: 28.11.2026 (Worker-Verbindung).** `npm test`: **76 bestanden, 0 fehlgeschlagen, 5 übersprungen** (ohne `NX_ECHT_*`, `dockerd` und Playwright in diesem Lauf). `worker.test.js` zusätzlich mit `NX_ECHT_OPENHANDS_URL/KEY` gegen den echten Agent Server 1.64.0: 6/6.
+
+Vorheriger Lauf: 24.11.2026 (nach Phase 2), 71 bestanden, 0 übersprungen (≈55 s).
 Umgebung: Node 22.23.5, Docker 29 (Image `node:22`), echter OpenHands Agent Server 1.64.0 (lokal), echtes OmniRoute 3.8.54 (headless, lokal).
 Befehl: `NX_ECHT_OPENHANDS_URL=… NX_ECHT_OPENHANDS_KEY=… NX_ECHT_OMNIROUTE_URL=… NX_ECHT_OMNIROUTE_KEY=… NX_ECHT_OMNIROUTE_EIGENMODELL=nemesistest/nemesis-testmodell NX_TEST_CA=… npm test`. Ohne Playwright wird der Handy-Test übersprungen.
 Ohne diese Variablen werden die zwei ECHT-Tests übersprungen (und nicht als bestanden gezählt), ohne `dockerd` die zwei Sandbox-Tests.
@@ -10,6 +12,8 @@ Kennzeichnung: **E** = gegen einen echten externen Dienst · **P** = echter eige
 ## Ergebnisse pro Datei
 | Datei | Tests | Art | Inhalt |
 |---|---|---|---|
+| `worker.test.js` | 6 | E, P, V | Freigabeliste (gleich in NEMESIS und Worker-Programm), Worker-Schlüssel (nur Hash), Relay (nicht verbunden, Zeitlimit, `ohneSchluessel`), Adapter über Relay; **echter NEMESIS-Prozess + echtes Worker-Programm** (von `/worker/programm` geladen): Dateien öffentlich ohne Geheimnisse, Abholen nur mit Schlüssel, Verbinden nur mit Betreiber-Zugang, Test „ok“ inkl. Schutzprüfung, Trennen sperrt sofort; **ECHT: OpenHands 1.64.0 hinter dem Worker** (ohne Schlüssel 401) |
+| `schutz.test.js` | 2 | P | Zugangssperre vorher/nachher: 14 öffentliche Pfade erreichbar, 16 interne gesperrt, Betreiber-Pfad funktioniert |
 | `omniroute.test.js` | 9 | E, V, P | Phase 2: Klassen (Preis 0 + offizieller Präfix, eigene Modelle, `auto/*`/unbekannt/`ddgw` gesperrt), Modi FREE/LOCAL/PREMIUM/AUS, über den echten Rotator: nichts erlaubt → 403, Präfix freigegeben → Anfrage über OmniRoute mit Routing-Nachweis im Protokoll, Rotation pro Modell bei 429, Bezahlmodell nie angefragt (Ersatz ausgewiesen, ohne Ersatz 403), Leistungstest (JSON), Bibliothek, LOCAL MODE; **ECHT: NEMESIS → OmniRoute 3.8.54 → lokaler Test-Anbieter**, `ddgw` auch dort gesperrt |
 | `mobil.test.js` | 1 | P | iPhone 13: alle 14 Seiten über „Mehr“ angetippt, Layout exakt 390 px (kein Herauszoomen), keine JS-Fehler |
 | `start-stack.test.js` | 3 | P | Server wie vom Installer aufgebaut (nemesis-sync + Patches) startet als eigener Prozess ohne Fehler im Log; Lab, Zentrale, Modelle, Betriebe, Schloss, Integrationen (standardmäßig aus), Systemstatus; kein Absturz ohne Modell-Schlüssel |
@@ -31,4 +35,5 @@ Kennzeichnung: **E** = gegen einen echten externen Dienst · **P** = echter eige
 | Echter KI-Aufruf über einen Gratis-Anbieter | Kein Anbieter-Schlüssel in der Entwicklungsumgebung. Die Gratis-Modelle von OmniRoute im Werkszustand (`ddgw`) sind keine offizielle API und werden nicht genutzt |
 | Echtes OpenClaw-Gateway | Node ≥ 24.16 nötig; Download in dieser Umgebung blockiert |
 | OpenHands-Programmierauftrag | Phase 3 (Adapter noch nicht gebaut; braucht zudem ein Modell) |
+| Installationsskript `install-worker.sh` auf einer echten Oracle-VM (ARM) | Keine VM in dieser Umgebung; nur `bash -n` geprüft. ARM-Tauglichkeit von `openhands-agent-server` **nicht getestet** |
 | Lasttest, Backup-Wiederherstellung auf dem echten Server | späterer Schritt |

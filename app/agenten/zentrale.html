@@ -549,9 +549,18 @@ SEITE.integrationen = async () => {
     <div><label class="f">${esc((i.felder.find((f) => f.id === "token") || {}).name || "Schlüssel")} ${i.tokenGesetzt ? '<span class="chip ok">gespeichert</span>' : ""}</label><input class="e" type="password" autocomplete="new-password" data-igtok="${i.id}" placeholder="${i.tokenGesetzt ? "unverändert lassen" : ""}"></div></div>
     <div class="zeile" style="margin-top:12px"><button class="knopf pri" data-igspeichern="${i.id}">Speichern</button><button class="knopf" data-igtest="${i.id}">Verbindung testen</button>
     <button class="knopf ${i.aktiv ? "gefahr" : "cy"}" data-igschalt="${i.id}" data-an="${i.aktiv ? 0 : 1}">${i.aktiv ? "Deaktivieren" : "Aktivieren"}</button></div>
+    ${i.workerFaehig ? workerBlock(i) : ""}
     <details style="margin-top:10px"><summary class="mut klein" style="cursor:pointer">Installation & Start</summary><pre class="code">${esc(i.start)}</pre><a class="klein" href="${esc(i.quelle)}" target="_blank" rel="noopener">${esc(i.quelle)}</a></details></div>`;
   }).join("");
 };
+// Worker-Server (z.B. Oracle): ein Befehl, keine offenen Ports, der OpenHands-Schluessel bleibt dort
+function workerBlock(i) {
+  const w = i.worker || {};
+  const st = i.modus !== "worker" ? "" : w.verbunden ? `<span class="chip ok">Worker verbunden</span> <span class="mut klein">${esc((w.info && w.info.system) || "")} · zuletzt ${zeit(w.zuletzt)}</span>` : `<span class="chip">Worker wartet</span> <span class="mut klein">${w.zuletzt ? "zuletzt " + zeit(w.zuletzt) : "noch nie verbunden – Befehl auf dem Server ausführen"}</span>`;
+  return `<div class="hinweis" style="margin-top:12px"><b>Auf eigenem Server (z.B. Oracle Always Free)</b><br><span class="klein">Ubuntu 24.04 anlegen, dann einen Befehl in die Konsole kopieren. Keine Ports, keine Domain nötig.</span>
+    <div style="margin-top:8px">${st}</div>
+    <div class="zeile" style="margin-top:8px"><button class="knopf cy" data-wverbinden="${i.id}">${i.modus === "worker" ? "Neuen Befehl erzeugen" : "Oracle-Worker verbinden"}</button>${i.modus === "worker" ? `<button class="knopf gefahr" data-wtrennen="${i.id}">Worker trennen</button>` : ""}</div></div>`;
+}
 SEITE.system = async () => {
   S.auto = 15000;
   if (S.ich.rolle !== "admin") return kopf("Kein Zugriff");
@@ -631,6 +640,15 @@ function binde() {
       if ("limitsspeichern" in d) { const l = {}; document.querySelectorAll("[data-mlimit]").forEach((i) => l[i.dataset.mlimit] = +i.value); await mApi("/einstellungen", { limits: l }); toast("Limits gespeichert"); return zeichne(); }
       if (d.nmv || d.ocm) { t.classList.toggle("an"); return; }
       if (d.igspeichern) { const id = d.igspeichern, b = { url: $(`[data-igurl="${id}"]`).value.trim() }; const tk = $(`[data-igtok="${id}"]`).value; if (tk) b.token = tk; await api("/integrationen/" + id, b); toast("Gespeichert"); return zeichne(); }
+      if (d.wverbinden) {
+        if (!confirm("Neuen Worker-Befehl erzeugen? Ein früher erzeugter Befehl wird damit ungültig.")) return;
+        const r = await api("/integrationen/" + d.wverbinden + "/worker", {});
+        const cmd = "curl -fsSL " + location.origin + "/worker/installieren | sudo bash -s -- " + location.origin + " " + r.schluessel;
+        const m = modal(`<h2 style="margin-top:0">Befehl für den Server</h2><p>In die Oracle-Konsole (SSH oder „Cloud Shell“ → SSH auf die VM) einfügen und Enter drücken. Dauert ca. 5–10 Minuten.</p><pre class="code" id="wCmd" style="white-space:pre-wrap;word-break:break-all">${esc(cmd)}</pre><p class="mut klein">Wird nur jetzt angezeigt. Enthält einen Schlüssel, der nur für diesen Worker gilt.</p><div style="text-align:right;margin-top:12px"><button class="knopf cy" data-wkopie>Kopieren</button> <button class="knopf" data-zu>Schliessen</button></div>`);
+        m.querySelector("[data-wkopie]").onclick = async () => { try { await navigator.clipboard.writeText(cmd); toast("Kopiert"); } catch (e) { toast("Bitte manuell markieren und kopieren"); } };
+        return zeichne();
+      }
+      if (d.wtrennen) { if (!confirm("Worker trennen? Der Server kann sich danach nicht mehr verbinden.")) return; await api("/integrationen/" + d.wtrennen + "/worker", { trennen: true }); return zeichne(); }
       if (d.igtest) { t.disabled = true; t.textContent = "Teste…"; await api("/integrationen/" + d.igtest + "/test", {}); return zeichne(); }
       if (d.igschalt) { await api("/integrationen/" + d.igschalt, { aktiv: d.an === "1" }); if (d.an === "1") await api("/integrationen/" + d.igschalt + "/test", {}); return zeichne(); }
       if (d.rep) { const r = await api("/system/reparatur/" + d.rep, {}); toast(typeof r.bericht === "string" ? r.bericht : (r.bericht.neuEingereiht.length + " neu eingereiht, " + r.bericht.verwaistGestoppt.length + " verwaist gestoppt")); return zeichne(); }

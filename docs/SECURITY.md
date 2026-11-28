@@ -19,6 +19,8 @@ Stand 24.11.2026. Grundsatz: **Sicherheit sitzt im Code auf dem Server, nicht im
 | Not-Aus | Lauf / Mandant / global (sperrt auch neue Läufe); beendet Kindprozesse und Container | `engine.js` | ✓ |
 | Audit | Hash-Kette pro Mandant, Manipulation erkennbar | `engine.js` | ✓ |
 | Integrationen | Verbindungstest prüft, ob OpenHands/OpenClaw **ohne** Schlüssel erreichbar sind → dann Status „Fehler“ | `integrationen/*` | `integrationen.test.js` |
+| Worker-Verbindung | Worker holt Aufträge selbst ab (keine offenen Ports). Nur dokumentierte OpenHands-Pfade, auf beiden Seiten geprüft. Worker-Schlüssel nur als SHA-256-Hash gespeichert, nur für `/worker/abholen|antwort`, sofort widerrufbar („Worker trennen“); Bremse nach 20 Fehlversuchen pro IP. OpenHands-Schlüssel verlässt den Worker nie; OpenHands nur an 127.0.0.1, eigener Benutzer ohne Root | `integrationen/worker.js`, `worker-dateien/*` | `worker.test.js` |
+| Zugangssperre | Öffentliche Pfade als feste Liste im Code (`NEMESIS-OEFFENTLICH-V2`), alles andere nur über den Betreiber-Pfad | `build/patch-schutz.js` | `schutz.test.js` |
 | Git-Checkpoints | Commits pro Teilschritt; `main` nur mit Absicht (Merge = Deploy) | – | – |
 | Backup | Export pro Mandant (JSON), Datenordner `sync-data/` als Ganzes sichern; Tresor-Schlüssel getrennt sichern | DEPLOYMENT.md | ⏳ Wiederherstellung nicht getestet |
 
@@ -35,6 +37,7 @@ Stand 24.11.2026. Grundsatz: **Sicherheit sitzt im Code auf dem Server, nicht im
 | S12 | ⚪ | CSP mit `'unsafe-inline'`; Kunden-Token im `localStorage` | später |
 | I1 | 🟠 | **OpenHands-Laufzeit `local`** führt Code auf dem Rechner des Agent Servers aus | Agent Server nur auf isoliertem Worker/Container; Phase 3 prüft Docker-Workspaces |
 | I2 ✅ | 🟡 | **OmniRoute** listet Web-Zugänge (z.B. `ddgw`) mit Preis 0 | Behoben (Phase 2): nur vom Admin mit Begründung freigegebene Präfixe; getestet auch gegen echtes OmniRoute |
+| W1 | 🟡 | Installationsbefehl lädt ein Skript von NEMESIS und führt es mit `sudo` aus (übliches `curl | bash`-Muster) | Nur über https der eigenen Domain; das Skript enthält keine Geheimnisse und ist im Repo einsehbar |
 | I3 | 🟡 | OmniRoute-Verwaltungs-API bleibt im Headless-Modus erreichbar (laut Doku keine Sicherheitsgrenze) | Nur an 127.0.0.1 binden, `REQUIRE_API_KEY=true`, starke Secrets |
 
 Behoben (früher): S1/S2/S3 (Kosten-Fallbacks), S9 (Lab-Direktaufruf), S13 (verwaiste Delegationen), Sandbox-Ausbruch `logic.js`.

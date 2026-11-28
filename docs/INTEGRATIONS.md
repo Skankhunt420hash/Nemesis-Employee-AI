@@ -30,6 +30,7 @@ Adress-Regel: `http://` nur für lokale/private Adressen (127.x, 10.x, 192.168.x
 | Genutzte Endpunkte (Phase 1) | `GET /alive`, `/ready`, `/server_info` (ohne Schlüssel) · `GET /api/conversations/count` (Schutzprüfung) |
 | Geplant (Phase 3, alle in der OpenAPI vorhanden) | `POST /api/conversations` (StartConversationRequest: `workspace`, `agent_settings.llm` mit `model`/`base_url`/`api_key` → OmniRoute), `POST …/{id}/run`, `/pause`, `/interrupt`, `GET …/{id}/events`, `GET /api/conversations/{id}/git/diff`, `…/file/download` |
 | Auth | Header `X-Session-API-Key`; Server-Start mit `OH_SESSION_API_KEYS_0=<geheim>` |
+| Betrieb über Worker | Optional: NEMESIS-Worker auf dem OpenHands-Rechner holt Anfragen ab (`/worker/abholen`, `/worker/antwort`) und leitet nur die obigen dokumentierten Pfade an `127.0.0.1:8000` weiter. Getestet ✅ echt mit 1.64.0 (x86, lokal); ARM/Oracle ❌ nicht getestet |
 | Start | `pip install openhands-agent-server==1.64.0` → `OH_SESSION_API_KEYS_0=… python -m openhands.agent_server --host 127.0.0.1 --port 8000` |
 | Ressourcen (gemessen) | RAM im Leerlauf ≈ **360 MB**; bei Aufträgen zusätzlich Werkzeuge/Workspace. Empfehlung: **Worker-PC**, nicht der 4-GB-Server |
 | Getestet | ✅ **echt**: Lebenszeichen, Version 1.64.0, 33 Werkzeuge, Bereitschaft, ohne Schlüssel 401, mit Schlüssel 200. ✅ Vertragstests (offener Server = Fehler, falscher Schlüssel = Warnung, Dienst aus = verständlicher Fehler). ❌ Noch kein Programmierauftrag (Phase 3) |

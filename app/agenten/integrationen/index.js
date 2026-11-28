@@ -10,6 +10,7 @@
 const fs = require("fs");
 const path = require("path");
 const { pruefeUrl } = require("./basis.js");
+const W = require("./worker.js");
 
 const MODULE = {
   omniroute: require("./omniroute.js"),
@@ -25,20 +26,27 @@ function createIntegrationen(opt) {
   let K = {};
   try { if (datei) K = JSON.parse(fs.readFileSync(datei, "utf8")); } catch (e) {}
   const zustand = {}; // id -> letzter Test
+  const relays = { openhands: W.createRelay(opt.relay || {}) };   // Worker-Verbindung je Integration (heute: OpenHands)
+  const istWorker = (id) => !!(K[id] && K[id].extra && K[id].extra.modus === "worker");
   const speichern = () => { if (!datei) return; fs.mkdirSync(path.dirname(datei), { recursive: true }); const t = datei + ".tmp"; fs.writeFileSync(t, JSON.stringify(K, null, 1), { mode: 0o600 }); fs.renameSync(t, datei); };
   const modul = (id) => { const m = MODULE[id]; if (!m) throw Object.assign(new Error("Unbekannte Integration: " + id), { code: 404 }); return m; };
 
   /** Konfiguration inkl. entschluesseltem Token (nur intern) */
   function konfig(id) {
     modul(id); const c = K[id] || {};
-    return Object.assign({}, c.extra || {}, { url: c.url || "", aktiv: !!c.aktiv, token: c.token && T ? T.auf(c.token, "integration:" + id) : "" });
+    const k = Object.assign({}, c.extra || {}, { url: c.url || "", aktiv: !!c.aktiv, token: c.token && T ? T.auf(c.token, "integration:" + id) : "" });
+    delete k.workerHash;
+    if (istWorker(id) && relays[id]) { k.relay = relays[id]; k.url = k.url || "worker"; }
+    return k;
   }
   function oeffentlich(id) {
     const m = modul(id), c = K[id] || {}, z = zustand[id] || null;
     return {
       id, name: m.META.name, rolle: m.META.rolle, lizenz: m.META.lizenz, quelle: m.META.quelle, getestetMit: m.META.getestetMit, start: m.META.start,
-      felder: m.META.felder, url: c.url || "", standardUrl: m.META.standardUrl, aktiv: !!c.aktiv, tokenGesetzt: !!c.token, extra: c.extra || {},
-      status: !c.aktiv ? "aus" : !c.url ? "nicht_konfiguriert" : z ? z.status : "ungeprueft",
+      felder: m.META.felder, url: c.url || "", standardUrl: m.META.standardUrl, aktiv: !!c.aktiv, tokenGesetzt: !!c.token,
+      extra: Object.assign({}, c.extra || {}, { workerHash: undefined }), workerFaehig: !!relays[id],
+      modus: istWorker(id) ? "worker" : "direkt", worker: relays[id] ? Object.assign(relays[id].status(), { eingerichtet: !!(c.extra && c.extra.workerHash) }) : null,
+      status: !c.aktiv ? "aus" : !c.url && !istWorker(id) ? "nicht_konfiguriert" : z ? z.status : "ungeprueft",
       letzterTest: z, geaendert: c.geaendert || null,
     };
   }
@@ -51,16 +59,37 @@ function createIntegrationen(opt) {
     if (b.token === null || b.token === "") c.token = null;
     else if (typeof b.token === "string") { if (!T) throw new Error("Kein Tresor"); c.token = T.zu(b.token.trim(), "integration:" + id); }
     if (b.aktiv !== undefined) {
-      if (b.aktiv && !c.url) throw Object.assign(new Error("Erst eine Adresse eintragen"), { code: 400 });
+      if (b.aktiv && !c.url && !(c.extra && c.extra.modus === "worker")) throw Object.assign(new Error("Erst eine Adresse eintragen"), { code: 400 });
       c.aktiv = !!b.aktiv;
     }
-    if (b.extra && typeof b.extra === "object") c.extra = Object.assign({}, c.extra || {}, b.extra);
+    if (b.extra && typeof b.extra === "object") { const x = Object.assign({}, b.extra); delete x.workerHash; delete x.modus; c.extra = Object.assign({}, c.extra || {}, x); }
     c.geaendert = { von: akteur || "admin", am: new Date(jetzt()).toISOString() };
     K[id] = c; delete zustand[id]; speichern();
     if (opt.protokoll) opt.protokoll(akteur || "admin", "integration." + id + ".geaendert", { url: c.url, aktiv: c.aktiv, tokenGesetzt: !!c.token });
     return oeffentlich(id);
   }
 
+  /** Worker-Schluessel erzeugen (nur einmal sichtbar) und Integration auf "ueber Worker" stellen */
+  function workerVerbinden(id, akteur) {
+    if (!relays[id]) throw Object.assign(new Error("Diese Integration unterstuetzt keinen Worker"), { code: 400 });
+    const { schluessel, hash } = W.neuerSchluessel();
+    const c = Object.assign({}, K[id] || {}); c.extra = Object.assign({}, c.extra || {}, { modus: "worker", workerHash: hash }); c.aktiv = true;
+    c.geaendert = { von: akteur || "admin", am: new Date(jetzt()).toISOString() };
+    K[id] = c; delete zustand[id]; speichern();
+    if (opt.protokoll) opt.protokoll(akteur || "admin", "integration." + id + ".worker_verbunden", {});
+    return { schluessel, integration: oeffentlich(id) };
+  }
+  function workerTrennen(id, akteur) {
+    const c = Object.assign({}, K[id] || {}); c.extra = Object.assign({}, c.extra || {}); delete c.extra.workerHash; delete c.extra.modus; c.aktiv = false;
+    K[id] = c; delete zustand[id]; speichern();
+    if (opt.protokoll) opt.protokoll(akteur || "admin", "integration." + id + ".worker_getrennt", {});
+    return oeffentlich(id);
+  }
+  /** Fuer die oeffentlichen Routen /worker/*: welcher Worker gehoert zu diesem Schluessel? */
+  function workerZuSchluessel(token) {
+    for (const id of Object.keys(relays)) { const c = K[id]; if (c && c.extra && c.extra.modus === "worker" && W.schluesselPasst(token, c.extra.workerHash)) return { id, relay: relays[id] }; }
+    return null;
+  }
   async function teste(id) {
     const m = modul(id), c = konfig(id);
     if (!c.url) return (zustand[id] = { status: "nicht_konfiguriert", meldung: "Keine Adresse eingetragen.", hilfe: "Standard: " + m.META.standardUrl, zeit: new Date(jetzt()).toISOString(), schritte: [] });
@@ -73,7 +102,7 @@ function createIntegrationen(opt) {
   function adapter(id) {
     const c = konfig(id);
     if (!c.aktiv) throw Object.assign(new Error(modul(id).META.name + " ist deaktiviert (Zentrale → Integrationen)"), { code: 423 });
-    if (!c.url) throw Object.assign(new Error(modul(id).META.name + " ist nicht eingerichtet"), { code: 423 });
+    if (!c.url && !c.relay) throw Object.assign(new Error(modul(id).META.name + " ist nicht eingerichtet"), { code: 423 });
     return modul(id).adapter(c);
   }
   // Gesundheitspruefung aktiver Integrationen (nur aktive, nacheinander)
@@ -82,7 +111,7 @@ function createIntegrationen(opt) {
     uhr = setInterval(async () => { for (const id of Object.keys(MODULE)) if (K[id] && K[id].aktiv && K[id].url) { try { await teste(id); } catch (e) {} } }, opt.pruefIntervallMs);
     if (uhr.unref) uhr.unref();
   }
-  return { liste, oeffentlich, setze, teste, konfig, adapter, stop: () => uhr && clearInterval(uhr), MODULE };
+  return { liste, oeffentlich, setze, teste, konfig, adapter, workerVerbinden, workerTrennen, workerZuSchluessel, stop: () => uhr && clearInterval(uhr), MODULE };
 }
 
 module.exports = { createIntegrationen, MODULE };

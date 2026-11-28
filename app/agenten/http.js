@@ -110,6 +110,8 @@ function createHttp(engine, opt) {
         if (rp && POST) { if (!opt.reparatur) return sende(res, 503, { error: "nicht verfuegbar" }), true; return sende(res, 200, opt.reparatur(rp[1])), true; }
         if (!opt.integrationen) return sende(res, 503, { error: "Integrationsverwaltung nicht verfuegbar" }), true;
         if (r === "/integrationen" && !POST) return sende(res, 200, { integrationen: opt.integrationen.liste() }), true;
+        const wm = r.match(/^\/integrationen\/([a-z]+)\/worker$/);
+        if (wm && POST) { const b = await lies(req); return sende(res, 200, b.trennen ? { integration: opt.integrationen.workerTrennen(wm[1], "admin") } : opt.integrationen.workerVerbinden(wm[1], "admin")), true; }
         const im = r.match(/^\/integrationen\/([a-z]+)(\/test)?$/);
         if (im && POST && im[2]) { await opt.integrationen.teste(im[1]); return sende(res, 200, { integration: opt.integrationen.oeffentlich(im[1]) }), true; }
         if (im && POST) return sende(res, 200, { integration: opt.integrationen.setze(im[1], await lies(req), "admin") }), true;

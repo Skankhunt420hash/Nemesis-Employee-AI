@@ -2,6 +2,13 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 28.11.2026: Zugangssperre-Fix + Worker-Verbindung für OpenHands (z.B. Oracle Always Free)
+- **Fix (vom Betreiber freigegeben):** Über Caddy waren öffentliche Seiten (Kunden-Chat `/b/…`, Apps `/x/…`, Produktseiten, Kunden-Zentrale, Stripe-Webhook) durch die Sperre in `nemesis-serve.js` blockiert. Neuer Installer-Schritt `build/patch-schutz.js` ersetzt die Liste offen im Code (Marker `NEMESIS-OEFFENTLICH-V2`); jede dieser Routen prüft ihre Rechte selbst. Wirksam erst mit dem nächsten Installer-Lauf. Test `schutz.test.js` (vorher/nachher).
+- **Neu: Worker-Verbindung** (`integrationen/worker.js`): OpenHands läuft auf einem eigenen Server (z.B. Oracle) und holt Aufträge selbst bei NEMESIS ab: keine offenen Ports, keine Domain, kein Tunnel. Nur dokumentierte OpenHands-Pfade (Freigabeliste auf beiden Seiten). Der OpenHands-Schlüssel bleibt auf dem Worker; NEMESIS speichert nur den Hash des Worker-Schlüssels.
+- **Neu:** Öffentliche Routen `/worker/installieren`, `/worker/programm` (ohne Geheimnisse), `/worker/abholen`, `/worker/antwort` (nur mit Worker-Schlüssel, Bremse nach 20 Fehlversuchen); Admin-API `POST /zentrale/api/integrationen/openhands/worker` (verbinden/trennen); Knopf „Oracle-Worker verbinden“ in der Zentrale (zeigt den Befehl einmal).
+- **Neu:** `app/agenten/worker-dateien/` (Worker-Programm, Installationsskript: OpenHands 1.64.0 nur an 127.0.0.1, eigener Benutzer ohne Root, systemd, wiederholbar). `einbetten.py` liefert sie mit aus.
+- **Tests:** 76 bestanden, 0 fehlgeschlagen; neu `worker.test.js` inkl. **echtem OpenHands Agent Server 1.64.0 hinter dem echten Worker-Programm**.
+
 ## 24.11.2026: Master Development Plan V1.0, Phase 2 (OmniRoute Intelligence Network)
 - OmniRoute als Anbieter im Kosten-Gate (Preis 0 + freigegebener offizieller Präfix oder bestätigte eigene Modelle; `auto/*`, unbekannte Preise, Web-Zugänge gesperrt); lokale Modelle; Modi FREE/LOCAL/PREMIUM/AUS; Pausen pro OmniRoute-Modell; Anfrage-Protokoll; Leistungstest; Modell-Bibliothek; transparenter Ersatz bei gesperrter Modellwahl.
 - Fixes: Absturz bei Anbietern ohne `.env`-Schlüssel (Start-Stack-Test), Handy-Layout (Modelle und Office breiter als der Bildschirm; die untere Leiste ragte aus dem Bild).

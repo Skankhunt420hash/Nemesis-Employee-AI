@@ -55,14 +55,20 @@ Erfolgskriterien Phase 2:
 - Docker-Builder (Coiffeur-Ende-zu-Ende, 🧪A).
 - Command Center (Zentrale) inkl. Office, Avatar Studio, Freigabe-Center.
 
+## Worker-Verbindung für OpenHands (28.11.2026): **TESTED** (lokal, echt) · Oracle-VM ⏳ nicht getestet
+- Zugangssperre-Fix (öffentliche Seiten über Caddy) als Installer-Schritt, vom Betreiber freigegeben. Wirksam mit dem nächsten Installer-Lauf.
+- Worker-Relay, Worker-Programm, Installationsskript, Zentrale-Knopf „Oracle-Worker verbinden“. Echt getestet: OpenHands 1.64.0 → Worker → NEMESIS.
+- Für den Betreiber: Oracle-VM (Ubuntu 24.04, Ampere A1) anlegen, Befehl aus der Zentrale einfügen. Mehr nicht.
+
 ## Offene Blocker
 | Blocker | Wirkung | Was es braucht |
 |---|---|---|
 | Kein Gratis-Modell-Schlüssel in der Entwicklungsumgebung | Phase-2-Kriterium „echte Gratis-Anfrage“ | Einen Gratis-Schlüssel (z.B. Groq, Gemini oder OpenRouter) als Umgebungs-Credential **oder** den Test auf dem Server/Worker ausführen |
 | Node 24 für OpenClaw nicht verfügbar | Echter OpenClaw-Test (Phase 4) | Node ≥ 24.16 auf dem Worker-PC/Server oder das offizielle Container-Image |
-| 4-GB-Server | OpenHands/OpenClaw nicht auf dem Server | Worker-PC (siehe DEPLOYMENT) |
+| 4-GB-Server | OpenHands/OpenClaw nicht auf dem Server | Oracle-Worker (DEPLOYMENT 2a), auf echter VM noch nicht getestet |
 
 ## Nächster Schritt (für eine neue Sitzung)
+0. Nach dem nächsten Installer-Lauf: Gast-Chat-Link von aussen öffnen (Sperre-Fix prüfen). Sobald der Betreiber die Oracle-VM hat: Befehl ausführen lassen, Ergebnis (ARM!) in TEST_REPORT eintragen.
 1. **Phase 2 abschließen:** Einen offiziellen Gratis-Anbieter verbinden (Schlüssel z.B. Groq/Gemini/OpenRouter in Lab → KI-Schlüssel, oder in OmniRoute), dann in der Zentrale unter Modell-Bibliothek „Testen“ drücken. Bei Erfolg Phase 2 → COMPLETED.
 2. **Phase 3: OpenHands Engine.** Adapter `integrationen/openhands.js` erweitern um (alle Endpunkte stehen in `docs/integrationen/openhands-endpunkte.md`):
    - `POST /api/conversations`: `workspace` = isolierter Projektordner; `agent_settings.llm` mit `base_url` auf OmniRoute `/v1` und einem freigegebenen Gratis-Modell; kein Bezahl-Schlüssel.
