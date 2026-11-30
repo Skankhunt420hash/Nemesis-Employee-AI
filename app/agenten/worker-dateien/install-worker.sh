@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # NEMESIS Worker installieren (z.B. Oracle Cloud Always Free, Ubuntu 24.04, ARM oder x86).
-# Aufruf (Befehl kommt aus der Zentrale > Integrationen > OpenHands > "Oracle-Worker verbinden"):
+# Aufruf (Befehl kommt aus der Zentrale > Integrationen > OpenHands > "Oracle-Worker verbinden"),
+# per SSH oder beim Anlegen der VM als Cloud-init-Skript (erste Zeile #!/bin/bash):
 #   curl -fsSL https://<deine-domain>/worker/installieren | sudo bash -s -- https://<deine-domain> nxw_...
 # Richtet ein: OpenHands Agent Server 1.64.0 (nur lokal 127.0.0.1:8000, mit zufaelligem Schluessel)
 #              + NEMESIS-Worker (verbindet sich selbst mit NEMESIS, keine offenen Ports noetig).
@@ -18,8 +19,10 @@ ok "System: ${PRETTY_NAME:-unbekannt} ($(uname -m)), $(awk '/MemTotal/{printf "%
 
 info "Pakete installieren (Python, Node.js) ..."
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq >/dev/null
-apt-get install -y -qq python3 python3-venv python3-pip nodejs ca-certificates curl git >/dev/null
+# Frischer Server: automatische Updates koennen apt kurz sperren -> bis 10 Minuten warten statt abbrechen
+APT="apt-get -o DPkg::Lock::Timeout=600"
+$APT update -qq >/dev/null
+$APT install -y -qq python3 python3-venv python3-pip nodejs ca-certificates curl git >/dev/null
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3,12) else 1)' || nein "Python 3.12 oder neuer noetig ($(python3 --version)). Bitte Ubuntu 24.04 verwenden."
 node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 18 ? 0 : 1)' || nein "Node.js 18 oder neuer noetig ($(node --version))."
 ok "Python $(python3 --version | cut -d' ' -f2), Node $(node --version)"
