@@ -73,6 +73,19 @@ function createHttp(engine, opt) {
   async function handle(req, res, p, adminVomHost) {
     if (await oeffentlich(req, res, p)) return true;
     if (await vorschau(req, res, p)) return true;
+    // Als App installierbar (Handy-Startbildschirm): Manifest + Symbol, ohne Geheimnisse.
+    // Relativ zur Manifest-Adresse: Betreiber /k/<Zugang>/zentrale, Kunden /zentrale.
+    if (p === "/zentrale/app.webmanifest") {
+      res.writeHead(200, { "Content-Type": "application/manifest+json", "Cache-Control": "no-cache" });
+      res.end(JSON.stringify({ name: "NEMESIS Zentrale", short_name: "NEMESIS", id: "../zentrale", start_url: "../zentrale", scope: "../", display: "standalone",
+        background_color: "#06060B", theme_color: "#06060B", icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }, { src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" }] }));
+      return true;
+    }
+    if (p === "/zentrale/icon.svg") {
+      res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "max-age=86400" });
+      res.end("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' fill='#06060B'/><path d='M256 96 L416 256 L256 416 L96 256 Z' fill='none' stroke='#FF2D78' stroke-width='36'/><circle cx='256' cy='256' r='34' fill='#22E0FF'/></svg>");
+      return true;
+    }
     if (p === "/zentrale" || p === "/zentrale/") {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex", "X-Frame-Options": "DENY",
         "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-src 'self'; connect-src 'self'" });

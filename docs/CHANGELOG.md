@@ -2,6 +2,10 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 30.11.2026: Zentrale als Handy-App + robustere Worker-Installation
+- **Neu:** Die Zentrale ist als App installierbar (Web-App-Manifest `zentrale/app.webmanifest`, Symbol, Knopf „Als App installieren“). Öffnet ohne Browserleiste direkt die eigene Zentrale (Betreiber über den privaten Pfad, Kunden über `/zentrale`). Geprüft mit Chrome (Pixel 7): 0 Installations-Fehler.
+- **Fix:** Worker-Installation wartet bis 10 Minuten, wenn eine frische Cloud-VM gerade automatische Updates macht (statt abzubrechen). Auch als Oracle-Cloud-init-Skript nutzbar.
+
 ## 28.11.2026: Zugangssperre-Fix + Worker-Verbindung für OpenHands (z.B. Oracle Always Free)
 - **Fix (vom Betreiber freigegeben):** Über Caddy waren öffentliche Seiten (Kunden-Chat `/b/…`, Apps `/x/…`, Produktseiten, Kunden-Zentrale, Stripe-Webhook) durch die Sperre in `nemesis-serve.js` blockiert. Neuer Installer-Schritt `build/patch-schutz.js` ersetzt die Liste offen im Code (Marker `NEMESIS-OEFFENTLICH-V2`); jede dieser Routen prüft ihre Rechte selbst. Wirksam erst mit dem nächsten Installer-Lauf. Test `schutz.test.js` (vorher/nachher).
 - **Neu: Worker-Verbindung** (`integrationen/worker.js`): OpenHands läuft auf einem eigenen Server (z.B. Oracle) und holt Aufträge selbst bei NEMESIS ab: keine offenen Ports, keine Domain, kein Tunnel. Nur dokumentierte OpenHands-Pfade (Freigabeliste auf beiden Seiten). Der OpenHands-Schlüssel bleibt auf dem Worker; NEMESIS speichert nur den Hash des Worker-Schlüssels.

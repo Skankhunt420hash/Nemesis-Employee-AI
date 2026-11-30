@@ -59,6 +59,11 @@ test("Von aussen (wie ueber Caddy): oeffentliche Seiten erreichbar, Interna gesp
   for (const p of ["/b/kein-betrieb/chat", "/x/keine-app/", "/pay/stripe"]) assert.notStrictEqual((await get(p, aussen)).s, 401, p + " darf nicht an der Sperre scheitern");
   for (const p of ["/app", "/llm/status", "/state", "/zentrale/api/system", "/zentrale/api/integrationen", "/bg/status"]) assert.strictEqual((await get(p, aussen)).s, 401, p + " muss gesperrt bleiben");
   assert.strictEqual((await get("/k/" + ZUGANG + "/app", aussen)).s, 200, "Betreiber-Pfad funktioniert von aussen");
+  // Zentrale als App installierbar (Manifest relativ, keine Geheimnisse darin)
+  const man = await get("/k/" + ZUGANG + "/zentrale/app.webmanifest", aussen); assert.strictEqual(man.s, 200);
+  const mj = JSON.parse(man.t); assert.strictEqual(mj.display, "standalone"); assert.strictEqual(mj.start_url, "../zentrale"); assert.ok(!man.t.includes(ZUGANG));
+  assert.strictEqual((await get("/zentrale/icon.svg", aussen)).s, 200);
+  assert.match((await get("/k/" + ZUGANG + "/zentrale", aussen)).t, /app\.webmanifest/);
 });
 test("Kunden-Chat-Schutz: ohne Claude-Freigabe auf Gratis-Rotation (Prozess-Umgebung)", async () => {
   const r = await get("/k/" + ZUGANG + "/llm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "hi" }] }) });
