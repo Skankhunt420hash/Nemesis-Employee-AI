@@ -1,0 +1,163 @@
+<title>NEMESIS Fahrplan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: eine ruhige Lesespalte, Etappen als Liste mit Statusfarbe links */
+:root{
+  --bg:#F6F5F9; --fl:#FFFFFF; --fg:#17151F; --mut:#5E5A6E; --linie:#E2DFEA;
+  --pink:#D61C63; --ok:#1F8A5B; --warn:#B26A00; --offen:#6B6880;
+  --kopf:'Space Grotesk',system-ui,sans-serif; --text:'Inter',system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0B0A10; --fl:#15131D; --fg:#EEEDF5; --mut:#A29FB4; --linie:#2A2737;
+  --pink:#FF4D8D; --ok:#3DDC97; --warn:#FFB547; --offen:#8D8AA3; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0B0A10; --fl:#15131D; --fg:#EEEDF5; --mut:#A29FB4; --linie:#2A2737;
+  --pink:#FF4D8D; --ok:#3DDC97; --warn:#FFB547; --offen:#8D8AA3; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--text);margin:0}
+.w{max-width:720px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:28px}
+h1,h2,h3{font-family:var(--kopf);line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:2rem} h2{font-size:1.3rem;margin-bottom:10px} h3{font-size:1.05rem}
+p{margin:0} ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
+.mut{color:var(--mut)} .klein{font-size:.9rem}
+.lead{font-size:1.08rem}
+.box{background:var(--fl);border:1px solid var(--linie);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.entscheid{border-color:var(--pink);border-width:2px}
+.stand{display:grid;grid-template-columns:1fr;gap:10px}
+.stand > div{min-width:0}
+.marke{display:inline-block;font:600 .72rem/1 var(--text);letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:6px;border:1px solid currentColor;margin-bottom:6px}
+.m-ok{color:var(--ok)} .m-warn{color:var(--warn)} .m-offen{color:var(--offen)}
+.etappen{display:flex;flex-direction:column;gap:12px;list-style:none;padding:0;margin:0}
+.etappe{background:var(--fl);border:1px solid var(--linie);border-left:5px solid var(--offen);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.etappe.jetzt{border-left-color:var(--pink)}
+.etappe dl{display:grid;grid-template-columns:7.5em 1fr;gap:4px 12px;margin:0}
+.etappe dt{color:var(--mut);font-size:.88rem} .etappe dd{margin:0;min-width:0}
+.nr{font-family:var(--kopf);color:var(--pink);font-weight:700}
+@media (max-width:480px){.etappe dl{grid-template-columns:1fr}.etappe dt{margin-top:4px}}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:var(--linie);padding:1px 5px;border-radius:4px}
+</style>
+
+<main class="w">
+  <header style="display:flex;flex-direction:column;gap:10px">
+    <p class="mut klein">Stand 1. Dezember 2026 · für dich und deinen Projektarchitekten</p>
+    <h1>NEMESIS Fahrplan</h1>
+    <p class="lead">Wie NEMESIS Employee von heute bis „fertig und verkaufsbereit“ kommt. Ohne neue Serverkosten, in festen Etappen. Jede Etappe endet mit etwas, das du am Handy siehst.</p>
+  </header>
+
+  <section>
+    <h2>Was „100 %“ heisst</h2>
+    <ul>
+      <li>Deine Apps und Kunden-Seiten laufen rund um die Uhr auf deinem Server, viele Leute gleichzeitig.</li>
+      <li>Kunden können sich anmelden, ein Abo bezahlen (Stripe) und ihre App nutzen.</li>
+      <li>Deine KI-Mitarbeiter arbeiten mit Gratis-Modellen.</li>
+      <li><b>OpenHands</b> programmiert echte Aufträge, <b>OpenClaw</b> recherchiert und automatisiert.</li>
+      <li>Ein grosser Auftrag wird automatisch auf mehrere Mitarbeiter verteilt und als ein Ergebnis gezeigt.</li>
+      <li>Alles steuerbar vom Handy, als App auf dem Startbildschirm.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Wo wir heute stehen</h2>
+    <div class="stand">
+      <div class="box"><span class="marke m-ok">Fertig und live</span>
+        <p>Deine App mit allen Tools · Zentrale · Gratis-Modelle (Gemini und Groq antworten auf deinem Server) · Kunden-Seiten und Kunden-Chat · Handy-App · Anschluss für einen Werkbank-Rechner.</p></div>
+      <div class="box"><span class="marke m-warn">Fertig, noch nicht live</span>
+        <p>OpenClaw im selben Werkbank-Befehl wie OpenHands. Wartet auf dein „Ja, deploy“.</p></div>
+      <div class="box"><span class="marke m-offen">Fehlt</span>
+        <p>Ein Ort, an dem OpenHands und OpenClaw laufen. Danach die Etappen 2 bis 7 unten.</p></div>
+    </div>
+  </section>
+
+  <section class="box entscheid">
+    <h2>Die Server-Frage, endgültig und ohne neues Geld</h2>
+    <p><b>Deine Kunden-Apps bleiben auf deinem jetzigen Server.</b> Der läuft immer, daran ändert sich nichts.</p>
+    <p><b>OpenHands und OpenClaw laufen auf deinem Predator.</b> Sie sind deine Werkbank: Damit baust du Apps. Die Kunden brauchen sie nicht, um ihre Apps zu nutzen. Der Laptop muss also nur an sein, wenn gebaut wird.</p>
+    <p><b>Später, wenn Kunden zahlen,</b> zieht die Werkbank auf einen eigenen Server um, bezahlt aus den Einnahmen. Gleicher Befehl, 15 Minuten. Wird bei Oracle ein Gratis-Platz frei, geht es auch dort.</p>
+    <p class="mut klein">Eine Grenze gilt bis dahin: OpenClaw-Automationen, die nachts laufen sollen, brauchen den Laptop eingeschaltet.</p>
+  </section>
+
+  <section>
+    <h2>Die Etappen</h2>
+    <ol class="etappen">
+      <li class="etappe jetzt">
+        <h3><span class="nr">1</span> Werkbank anschliessen</h3>
+        <dl>
+          <dt>Du machst</dt><dd>„Ja, deploy“ schreiben. Am Predator Ubuntu als Windows-Programm installieren (eine Zeile) und den Befehl aus der Zentrale einfügen. Etwa 30 Minuten, Schritt für Schritt mit mir.</dd>
+          <dt>Ich mache</dt><dd>Begleite jeden Schritt, behebe Fehler sofort.</dd>
+          <dt>Fertig, wenn</dt><dd>In der Zentrale stehen OpenHands und OpenClaw auf „verbunden“.</dd>
+        </dl>
+      </li>
+      <li class="etappe">
+        <h3><span class="nr">2</span> OpenHands programmiert</h3>
+        <dl>
+          <dt>Ich mache</dt><dd>Aufträge an OpenHands übergeben, Live-Protokoll, Stopp-Knopf, Ergebnis (geänderter Code, Testergebnis) in der App. Modell: deine Gratis-Schlüssel.</dd>
+          <dt>Du machst</dt><dd>Am Ende einen Test-Auftrag geben, zum Beispiel „Baue eine Terminseite für einen Coiffeur“.</dd>
+          <dt>Fertig, wenn</dt><dd>Der Auftrag kommt fertig und getestet zurück.</dd>
+        </dl>
+      </li>
+      <li class="etappe">
+        <h3><span class="nr">3</span> OpenClaw recherchiert und automatisiert</h3>
+        <dl>
+          <dt>Ich mache</dt><dd>OpenClaw-Aufträge, Browser-Recherche, Zeitpläne, Übergabe „OpenClaw findet, OpenHands baut“.</dd>
+          <dt>Fertig, wenn</dt><dd>Ein Mitarbeiter recherchiert etwas und gibt daraus einen Bauauftrag an OpenHands weiter.</dd>
+        </dl>
+      </li>
+      <li class="etappe">
+        <h3><span class="nr">4</span> Ein Auftrag, ganzes Team</h3>
+        <dl>
+          <dt>Ich mache</dt><dd>Zentrale Steuerung: Auftrag zerlegen, Mitarbeiter wählen, Reihenfolge, Prüfung, ein gemeinsames Ergebnis.</dd>
+          <dt>Fertig, wenn</dt><dd>Du gibst einen grossen Auftrag, das Team erledigt ihn, du siehst ein Ergebnis.</dd>
+        </dl>
+      </li>
+      <li class="etappe">
+        <h3><span class="nr">5</span> Mitarbeiter lernen dazu</h3>
+        <dl>
+          <dt>Ich mache</dt><dd>Fehlt ein Werkzeug, baut NEMESIS es, testet es und nutzt es erst nach deiner Freigabe. Gedächtnis pro Mitarbeiter, Autonomie-Stufen.</dd>
+          <dt>Fertig, wenn</dt><dd>Ein Mitarbeiter bekommt nach deiner Freigabe ein neues Werkzeug und nutzt es erfolgreich.</dd>
+        </dl>
+      </li>
+      <li class="etappe">
+        <h3><span class="nr">6</span> Die digitale Firma</h3>
+        <dl>
+          <dt>Ich mache</dt><dd>Abteilungen, Teams, Projekte, Ziele, 12 Mitarbeiter-Vorlagen, Berichte. Danach der Abschlusstest mit 10 Schritten, ohne Bezahl-Modell.</dd>
+          <dt>Fertig, wenn</dt><dd>Der Abschlusstest läuft komplett durch.</dd>
+        </dl>
+      </li>
+      <li class="etappe">
+        <h3><span class="nr">7</span> Verkaufsbereit</h3>
+        <dl>
+          <dt>Ich mache</dt><dd>Kunden-Anmeldung, Abo über Stripe, Seiten für AGB und Datenschutz, tägliche Sicherung, Ausfall-Warnung aufs Handy, Belastungstest mit vielen gleichzeitigen Nutzern.</dd>
+          <dt>Du machst</dt><dd>Die Rechtstexte prüfen lassen (das kann ich nicht verbindlich). Stripe-Konto freischalten.</dd>
+          <dt>Fertig, wenn</dt><dd>Ein Test-Kunde kann sich anmelden, zahlen und seine App nutzen.</dd>
+        </dl>
+      </li>
+    </ol>
+  </section>
+
+  <section class="box">
+    <h2>Meine Regeln ab jetzt</h2>
+    <ul>
+      <li>Keine neuen Kosten. Ich schlage keine bezahlten Dienste mehr vor.</li>
+      <li>Keine neuen Umbau-Ideen. Wir fahren diesen Plan.</li>
+      <li>Höchstens eine Frage pro Nachricht, nur wenn ich ohne dich nicht weiterkomme.</li>
+      <li>Am Ende jeder Etappe: kurzer Bericht, was getestet ist und was nicht, dann „Ja, deploy?“.</li>
+      <li>Anleitungen für dich immer ein Schritt nach dem anderen.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Offene Risiken, ehrlich</h2>
+    <ul>
+      <li>Ubuntu auf Windows (Etappe 1) habe ich noch nicht getestet. Hakt es, behebe ich es in derselben Sitzung.</li>
+      <li>Das echte OpenClaw habe ich noch nie laufen sehen. Meine Umgebung blockiert den Download. Der erste echte Test passiert auf deinem Laptop.</li>
+      <li>Gratis-Modelle haben Tageslimits. Bei viel Arbeit werden Aufträge langsamer oder warten auf den nächsten Tag.</li>
+      <li>Kommen sehr viele Kunden, wird dein 4-GB-Server eng. Dann wird er grösser, bezahlt aus den Einnahmen.</li>
+    </ul>
+  </section>
+
+  <section class="box">
+    <h2>Was ich heute von dir brauche</h2>
+    <p>Ein Satz: <code>Ja, deploy</code>. Und für Etappe 1 etwa 30 Minuten am Predator, wann es dir passt.</p>
+  </section>
+</main>

@@ -71,6 +71,7 @@ Erfolgskriterien Phase 2:
 | 4-GB-Server | OpenHands/OpenClaw nicht auf dem Server | Oracle-Worker (DEPLOYMENT 2a), auf echter VM noch nicht getestet |
 
 ## Nächster Schritt (für eine neue Sitzung)
+**Verbindlich ab 01.12.2026: `docs/FAHRPLAN.html` (7 Etappen, keine neuen Kosten, Werkbank = Laptop des Betreibers über WSL).** Etappe 1 zuerst: Deploy-Freigabe, dann Worker auf dem Predator.
 0a. Deploy-Freigabe für den Worker mit OpenClaw abwarten; dann Droplet anlegen lassen, Befehl ausführen, beide Verbindungstests, Ergebnis in TEST_REPORT.
 0. Nach dem nächsten Installer-Lauf: Gast-Chat-Link von aussen öffnen (Sperre-Fix prüfen). Sobald der Betreiber die Oracle-VM hat: Befehl ausführen lassen, Ergebnis (ARM!) in TEST_REPORT eintragen.
 1. **Phase 2 abschließen:** Einen offiziellen Gratis-Anbieter verbinden (Schlüssel z.B. Groq/Gemini/OpenRouter in Lab → KI-Schlüssel, oder in OmniRoute), dann in der Zentrale unter Modell-Bibliothek „Testen“ drücken. Bei Erfolg Phase 2 → COMPLETED.
