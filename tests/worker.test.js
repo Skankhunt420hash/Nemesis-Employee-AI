@@ -21,6 +21,14 @@ test("Freigabeliste: nur dokumentierte OpenHands-Pfade", () => {
   const prog = fs.readFileSync(path.join(ROOT, "app/agenten/worker-dateien/nemesis-worker.js"), "utf8");
   assert.ok(prog.includes(W.ERLAUBT.map(String).join(", ")), "gleiche Freigabeliste im Worker-Programm");
 });
+test("Freigabeliste OpenClaw: nur dokumentierte Gateway-Pfade, getrennt von OpenHands", () => {
+  for (const p of ["/healthz", "/readyz", "/tools/invoke", "/v1/chat/completions", "/v1/models"]) assert.ok(W.pfadErlaubt(p, "openclaw"), p);
+  for (const p of ["/", "/api/v1/admin/rpc", "/alive", "/api/conversations", "/tools/invoke/../x"]) assert.ok(!W.pfadErlaubt(p, "openclaw"), p);
+  assert.ok(!W.pfadErlaubt("/tools/invoke", "openhands"), "OpenClaw-Pfad nicht an OpenHands");
+  assert.ok(!W.pfadErlaubt("/alive", "unbekannt"), "unbekanntes Ziel gesperrt");
+  const prog = fs.readFileSync(path.join(ROOT, "app/agenten/worker-dateien/nemesis-worker.js"), "utf8");
+  assert.ok(prog.includes(W.ERLAUBT_OPENCLAW.map(String).join(", ")), "gleiche OpenClaw-Liste im Worker-Programm");
+});
 test("Worker-Schluessel: nur Hash gespeichert, falsche Schluessel abgelehnt", () => {
   const { schluessel, hash } = W.neuerSchluessel();
   assert.match(schluessel, /^nxw_[A-Za-z0-9_-]{30,}$/); assert.ok(!hash.includes(schluessel));
@@ -61,7 +69,7 @@ test("OpenHands-Adapter ueber Relay: Schutzpruefung ohne, Anmeldung mit Schluess
 });
 
 /* ---------- Ende zu Ende: echter Server-Prozess + echtes Worker-Programm ---------- */
-let kind, base, ausgabe = "", workerProz = null, workerLog = "", fakeOh = null;
+let kind, base, ausgabe = "", workerProz = null, workerLog = "", fakeOh = null, fakeOc = null;
 const Z = () => "/k/" + ZUGANG;
 const aussen = { "X-Forwarded-For": "203.0.113.9" };
 async function api(p, b) {
@@ -83,12 +91,12 @@ test.before(async () => {
   for (let i = 0; i < 100; i++) { try { if ((await fetch(base + "/health")).ok) return; } catch (e) {} await warte(100); }
   throw new Error("Server startet nicht:\n" + ausgabe);
 });
-test.after(() => { for (const p of [workerProz, kind]) if (p) p.kill("SIGTERM"); if (fakeOh) fakeOh.close(); });
+test.after(() => { for (const p of [workerProz, kind]) if (p) p.kill("SIGTERM"); if (fakeOh) fakeOh.close(); if (fakeOc) fakeOc.close(); });
 
 test("E2E: Installationsdateien oeffentlich abrufbar (ohne Geheimnisse), Abholen nur mit Worker-Schluessel", async () => {
   const sh = await fetch(base + "/worker/installieren", { headers: aussen });
   assert.strictEqual(sh.status, 200); const t = await sh.text();
-  assert.match(t, /OH_VERSION="1\.64\.0"/); assert.match(t, /openhands-agent-server==\$OH_VERSION/); assert.match(t, /--host 127\.0\.0\.1/); assert.ok(!/nxw_[A-Za-z0-9_-]{20}/.test(t), "kein Schluessel im Skript");
+  assert.match(t, /OH_VERSION="1\.64\.0"/); assert.match(t, /OC_VERSION="2026\.11\.6"/); assert.match(t, /--port 18789/); assert.match(t, /openhands-agent-server==\$OH_VERSION/); assert.match(t, /--host 127\.0\.0\.1/); assert.ok(!/nxw_[A-Za-z0-9_-]{20}/.test(t), "kein Schluessel im Skript");
   const pr = await fetch(base + "/worker/programm", { headers: aussen });
   assert.strictEqual(pr.status, 200); assert.match(await pr.text(), /NEMESIS Worker/);
   assert.strictEqual((await fetch(base + "/worker/abholen", { method: "POST", headers: aussen })).status, 401);
@@ -123,7 +131,17 @@ test("E2E: Worker-Programm verbindet sich, NEMESIS testet OpenHands ueber den Wo
   // Worker-Programm genau so, wie das Installationsskript es laedt
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nx-wprog-"));
   fs.writeFileSync(path.join(dir, "nemesis-worker.js"), await (await fetch(base + "/worker/programm")).text());
-  workerProz = cp.spawn(process.execPath, [path.join(dir, "nemesis-worker.js")], { env: { PATH: process.env.PATH, NEMESIS_URL: base, NEMESIS_WORKER_SCHLUESSEL: v.j.schluessel, OH_URL: ohUrl, OH_SESSION_KEY: ohKey }, stdio: ["ignore", "pipe", "pipe"] });
+  const OC_TOKEN = "ersatz-gateway-token";
+  fakeOc = http.createServer((q, s) => {
+    if (q.url === "/healthz" || q.url === "/readyz") { s.writeHead(200, { "Content-Type": "application/json" }); return s.end('{"ok":true}'); }
+    if (q.url === "/tools/invoke" && q.method === "POST") {
+      const mit = q.headers.authorization === "Bearer " + OC_TOKEN;
+      s.writeHead(mit ? 200 : 401, { "Content-Type": "application/json" }); return s.end(mit ? '{"ok":true,"result":[]}' : '{"error":{"type":"unauthorized"}}');
+    }
+    s.writeHead(404); s.end();
+  });
+  await new Promise((ok) => fakeOc.listen(0, "127.0.0.1", ok));
+  workerProz = cp.spawn(process.execPath, [path.join(dir, "nemesis-worker.js")], { env: { PATH: process.env.PATH, NEMESIS_URL: base, NEMESIS_WORKER_SCHLUESSEL: v.j.schluessel, OH_URL: ohUrl, OH_SESSION_KEY: ohKey, OC_URL: "http://127.0.0.1:" + fakeOc.address().port, OC_GATEWAY_TOKEN: OC_TOKEN }, stdio: ["ignore", "pipe", "pipe"] });
   workerProz.stdout.on("data", (c) => (workerLog += c)); workerProz.stderr.on("data", (c) => (workerLog += c));
   let oh;
   for (let i = 0; i < 50; i++) { oh = (await api("/integrationen")).j.integrationen.find((x) => x.id === "openhands"); if (oh.worker.verbunden) break; await warte(100); }
@@ -135,9 +153,20 @@ test("E2E: Worker-Programm verbindet sich, NEMESIS testet OpenHands ueber den Wo
   assert.ok(lt.schritte.find((s) => s.name === "Schutz ohne Schluessel").ok, "Schutzpruefung wirklich ohne Schluessel");
   if (echt) assert.match(lt.meldung, /v1\.\d+/);
 
+  // OpenClaw ueber denselben Worker (ein Schluessel): Ersatz-Gateway nach Doku (healthz/readyz, /tools/invoke mit Bearer)
+  const ocListe = (await api("/integrationen")).j.integrationen.find((x) => x.id === "openclaw");
+  assert.strictEqual(ocListe.modus, "worker", "OpenClaw automatisch ueber denselben Worker"); assert.ok(ocListe.aktiv);
+  const tc = await api("/integrationen/openclaw/test", {});
+  const lc = tc.j.integration.letzterTest;
+  assert.strictEqual(lc.status, "ok", JSON.stringify(lc) + "\n" + workerLog);
+  assert.ok(lc.schritte.find((x) => x.name === "Schutz ohne Token").ok, "Schutzpruefung wirklich ohne Token");
+  assert.match(lc.meldung, /ueber Worker/);
+
   // Trennen: Worker wird sofort abgewiesen
   const tr = await api("/integrationen/openhands/worker", { trennen: true });
   assert.strictEqual(tr.j.integration.modus, "direkt"); assert.strictEqual(tr.j.integration.aktiv, false);
+  const ocNach = (await api("/integrationen")).j.integrationen.find((x) => x.id === "openclaw");
+  assert.strictEqual(ocNach.modus, "direkt", "Trennen gilt auch fuer OpenClaw");
   const r = await fetch(base + "/worker/abholen", { method: "POST", headers: { Authorization: "Bearer " + v.j.schluessel }, body: "{}" });
   assert.strictEqual(r.status, 401, "getrennter Worker abgewiesen");
 });

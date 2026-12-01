@@ -16,9 +16,15 @@ const META = {
 };
 
 function openclawAdapter(cfg) {
-  const basis = pruefeUrl(cfg.url);
+  // Direkt (Adresse + Token) oder ueber den Worker-Server (Token liegt dort, Anfragen nur zu freigegebenen Pfaden)
+  const basis = cfg.relay ? "worker" : pruefeUrl(cfg.url);
+  const anfrageZiel = cfg.relay ? (_b, m, p, o) => cfg.relay.anfrage(m, p, Object.assign({}, o, { ziel: "openclaw" })) : anfrage;
   const kopf = () => Object.assign({ "Content-Type": "application/json" }, cfg.token ? { Authorization: "Bearer " + cfg.token } : {});
   async function rufe(methode, pfad, body, ms, signal) {
+    if (cfg.relay) {
+      const r = await cfg.relay.anfrage(methode, pfad, { body: body || null, ms: ms || 60000, ziel: "openclaw" });
+      return { status: r.status, j: r.j, text: kurz(r.volltext || r.text, 4000), retryAfter: r.kopf("retry-after") };
+    }
     const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), ms || 60000);
     if (signal) signal.addEventListener("abort", () => ctrl.abort(), { once: true });
     try {
@@ -35,20 +41,20 @@ function openclawAdapter(cfg) {
     async test() {
       const out = { schritte: [] };
       try {
-        const h = await anfrage(basis, "GET", "/healthz", { ms: 8000 });
+        const h = await anfrageZiel(basis, "GET", "/healthz", { ms: 8000 });
         out.schritte.push({ name: "Lebenszeichen (/healthz)", ok: h.status === 200, info: h.status === 200 ? "ok" : (HTTP_TEXT[h.status] || "HTTP " + h.status) });
         if (h.status !== 200) return Object.assign(out, { status: "fehler", meldung: "Kein OpenClaw-Gateway unter dieser Adresse (HTTP " + h.status + ")", hilfe: "Start: " + META.start });
-        const r = await anfrage(basis, "GET", "/readyz", { ms: 8000 });
+        const r = await anfrageZiel(basis, "GET", "/readyz", { ms: 8000 });
         out.schritte.push({ name: "Bereit (/readyz)", ok: r.status === 200, info: r.status === 200 ? "ok" : (HTTP_TEXT[r.status] || "HTTP " + r.status) });
-        const ohne = await anfrage(basis, "POST", "/tools/invoke", { body: { tool: "sessions_list", args: {} }, ms: 8000 });
+        const ohne = await anfrageZiel(basis, "POST", "/tools/invoke", { body: { tool: "sessions_list", args: {} }, ms: 8000, ohneSchluessel: true });
         const geschuetzt = ohne.status === 401;
         out.schritte.push({ name: "Schutz ohne Token", ok: geschuetzt, info: geschuetzt ? "gesperrt (gut)" : "HTTP " + ohne.status + " – Gateway ohne Anmeldung erreichbar!" });
         if (!geschuetzt) return Object.assign(out, { status: "fehler", meldung: "Das Gateway nimmt Werkzeug-Aufrufe ohne Token an.", hilfe: "gateway.auth.mode=token setzen und Token hier eintragen." });
-        const mit = await anfrage(basis, "POST", "/tools/invoke", { headers: kopf(), body: { tool: "sessions_list", args: {} }, ms: 10000 });
+        const mit = await anfrageZiel(basis, "POST", "/tools/invoke", { headers: kopf(), body: { tool: "sessions_list", args: {} }, ms: 10000 });
         out.schritte.push({ name: "Anmeldung mit Token", ok: mit.status === 200, info: mit.status === 200 ? "ok" : (HTTP_TEXT[mit.status] || "HTTP " + mit.status) });
         if (mit.status === 401) return Object.assign(out, { status: "warnung", meldung: "Gateway laeuft, aber das Token stimmt nicht.", hilfe: "OPENCLAW_GATEWAY_TOKEN eintragen." });
         if (r.status !== 200) return Object.assign(out, { status: "warnung", meldung: "Verbunden, aber noch nicht bereit (/readyz).", hilfe: "" });
-        return Object.assign(out, { status: "ok", meldung: "Verbunden mit OpenClaw-Gateway." });
+        return Object.assign(out, { status: "ok", meldung: "Verbunden mit OpenClaw-Gateway" + (cfg.relay ? " (ueber Worker)." : ".") });
       } catch (e) { return Object.assign(out, { status: "fehler" }, fehlerText(e, "OpenClaw")); }
     },
     async status() {

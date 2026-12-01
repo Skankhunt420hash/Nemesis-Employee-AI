@@ -26,7 +26,9 @@ function createIntegrationen(opt) {
   let K = {};
   try { if (datei) K = JSON.parse(fs.readFileSync(datei, "utf8")); } catch (e) {}
   const zustand = {}; // id -> letzter Test
-  const relays = { openhands: W.createRelay(opt.relay || {}) };   // Worker-Verbindung je Integration (heute: OpenHands)
+  // Ein Worker-Server bedient OpenHands und OpenClaw: eine Verbindung, ein Schluessel
+  const relay = W.createRelay(opt.relay || {});
+  const relays = { openhands: relay, openclaw: relay };
   const istWorker = (id) => !!(K[id] && K[id].extra && K[id].extra.modus === "worker");
   const speichern = () => { if (!datei) return; fs.mkdirSync(path.dirname(datei), { recursive: true }); const t = datei + ".tmp"; fs.writeFileSync(t, JSON.stringify(K, null, 1), { mode: 0o600 }); fs.renameSync(t, datei); };
   const modul = (id) => { const m = MODULE[id]; if (!m) throw Object.assign(new Error("Unbekannte Integration: " + id), { code: 404 }); return m; };
@@ -70,19 +72,27 @@ function createIntegrationen(opt) {
   }
 
   /** Worker-Schluessel erzeugen (nur einmal sichtbar) und Integration auf "ueber Worker" stellen */
+  // Gilt fuer alle Worker-faehigen Integrationen zugleich (OpenHands + OpenClaw laufen auf demselben Worker)
   function workerVerbinden(id, akteur) {
     if (!relays[id]) throw Object.assign(new Error("Diese Integration unterstuetzt keinen Worker"), { code: 400 });
     const { schluessel, hash } = W.neuerSchluessel();
-    const c = Object.assign({}, K[id] || {}); c.extra = Object.assign({}, c.extra || {}, { modus: "worker", workerHash: hash }); c.aktiv = true;
-    c.geaendert = { von: akteur || "admin", am: new Date(jetzt()).toISOString() };
-    K[id] = c; delete zustand[id]; speichern();
-    if (opt.protokoll) opt.protokoll(akteur || "admin", "integration." + id + ".worker_verbunden", {});
+    for (const x of Object.keys(relays)) {
+      const c = Object.assign({}, K[x] || {}); c.extra = Object.assign({}, c.extra || {}, { modus: "worker", workerHash: hash }); c.aktiv = true;
+      c.geaendert = { von: akteur || "admin", am: new Date(jetzt()).toISOString() };
+      K[x] = c; delete zustand[x];
+      if (opt.protokoll) opt.protokoll(akteur || "admin", "integration." + x + ".worker_verbunden", {});
+    }
+    speichern();
     return { schluessel, integration: oeffentlich(id) };
   }
   function workerTrennen(id, akteur) {
-    const c = Object.assign({}, K[id] || {}); c.extra = Object.assign({}, c.extra || {}); delete c.extra.workerHash; delete c.extra.modus; c.aktiv = false;
-    K[id] = c; delete zustand[id]; speichern();
-    if (opt.protokoll) opt.protokoll(akteur || "admin", "integration." + id + ".worker_getrennt", {});
+    for (const x of Object.keys(relays)) {
+      if (!istWorker(x)) continue;
+      const c = Object.assign({}, K[x] || {}); c.extra = Object.assign({}, c.extra || {}); delete c.extra.workerHash; delete c.extra.modus; c.aktiv = false;
+      K[x] = c; delete zustand[x];
+      if (opt.protokoll) opt.protokoll(akteur || "admin", "integration." + x + ".worker_getrennt", {});
+    }
+    speichern();
     return oeffentlich(id);
   }
   /** Fuer die oeffentlichen Routen /worker/*: welcher Worker gehoert zu diesem Schluessel? */

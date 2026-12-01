@@ -2,6 +2,13 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 01.12.2026: Worker-Server für OpenHands **und** OpenClaw
+- Ein Worker-Server (z.B. zweites DigitalOcean-Droplet, Ubuntu 24.04) bedient beide: ein Befehl, ein Worker-Schlüssel, eine Verbindung. „Verbinden“/„Trennen“ gilt für beide Integrationen.
+- Installer: Node.js 24 (Bezugsweg laut offizieller OpenClaw-Anleitung für DigitalOcean), `openclaw@2026.11.6` global, Gateway als systemd-Dienst nur an 127.0.0.1:18789 mit zufälligem Token (`OPENCLAW_GATEWAY_TOKEN`), Auslagerungsspeicher auf kleinen Servern. Scheitert OpenClaw, läuft OpenHands trotzdem.
+- Relay: eigene Freigabeliste für OpenClaw (`/healthz`, `/readyz`, `/tools/invoke`, `/v1/chat/completions`, `/v1/models`), getrennt von OpenHands; OpenClaw-Adapter spricht über den Worker; Token bleibt auf dem Worker.
+- Tests: 77 bestanden, 0 fehlgeschlagen, 5 übersprungen; `worker.test.js` 7/7 (OpenHands echt 1.64.0, OpenClaw gegen Ersatz-Gateway nach Doku).
+- **Nicht getestet:** echtes OpenClaw-Gateway und der Installer auf einem echten Droplet (Node-24-Download in der Entwicklungsumgebung blockiert).
+
 ## 30.11.2026: Zentrale als Handy-App + robustere Worker-Installation
 - **Neu:** Die Zentrale ist als App installierbar (Web-App-Manifest `zentrale/app.webmanifest`, Symbol, Knopf „Als App installieren“). Öffnet ohne Browserleiste direkt die eigene Zentrale (Betreiber über den privaten Pfad, Kunden über `/zentrale`). Geprüft mit Chrome (Pixel 7): 0 Installations-Fehler.
 - **Fix:** Worker-Installation wartet bis 10 Minuten, wenn eine frische Cloud-VM gerade automatische Updates macht (statt abzubrechen). Auch als Oracle-Cloud-init-Skript nutzbar.

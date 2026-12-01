@@ -559,9 +559,9 @@ SEITE.integrationen = async () => {
 function workerBlock(i) {
   const w = i.worker || {};
   const st = i.modus !== "worker" ? "" : w.verbunden ? `<span class="chip ok">Worker verbunden</span> <span class="mut klein">${esc((w.info && w.info.system) || "")} · zuletzt ${zeit(w.zuletzt)}</span>` : `<span class="chip">Worker wartet</span> <span class="mut klein">${w.zuletzt ? "zuletzt " + zeit(w.zuletzt) : "noch nie verbunden – Befehl auf dem Server ausführen"}</span>`;
-  return `<div class="hinweis" style="margin-top:12px"><b>Auf eigenem Server (z.B. Oracle Always Free)</b><br><span class="klein">Ubuntu 24.04 anlegen, dann einen Befehl in die Konsole kopieren. Keine Ports, keine Domain nötig.</span>
+  return `<div class="hinweis" style="margin-top:12px"><b>Auf eigenem Worker-Server (OpenHands + OpenClaw)</b><br><span class="klein">Zweiten Server mit Ubuntu 24.04 anlegen (z.B. DigitalOcean), dann einen Befehl in dessen Konsole kopieren. Ein Befehl richtet beides ein. Keine Ports, keine Domain nötig.</span>
     <div style="margin-top:8px">${st}</div>
-    <div class="zeile" style="margin-top:8px"><button class="knopf cy" data-wverbinden="${i.id}">${i.modus === "worker" ? "Neuen Befehl erzeugen" : "Oracle-Worker verbinden"}</button>${i.modus === "worker" ? `<button class="knopf gefahr" data-wtrennen="${i.id}">Worker trennen</button>` : ""}</div></div>`;
+    <div class="zeile" style="margin-top:8px"><button class="knopf cy" data-wverbinden="${i.id}">${i.modus === "worker" ? "Neuen Befehl erzeugen" : "Worker-Server verbinden"}</button>${i.modus === "worker" ? `<button class="knopf gefahr" data-wtrennen="${i.id}">Worker trennen</button>` : ""}</div></div>`;
 }
 SEITE.system = async () => {
   S.auto = 15000;
@@ -646,11 +646,11 @@ function binde() {
         if (!confirm("Neuen Worker-Befehl erzeugen? Ein früher erzeugter Befehl wird damit ungültig.")) return;
         const r = await api("/integrationen/" + d.wverbinden + "/worker", {});
         const cmd = "curl -fsSL " + location.origin + "/worker/installieren | sudo bash -s -- " + location.origin + " " + r.schluessel;
-        const m = modal(`<h2 style="margin-top:0">Befehl für den Server</h2><p>In die Oracle-Konsole (SSH oder „Cloud Shell“ → SSH auf die VM) einfügen und Enter drücken. Dauert ca. 5–10 Minuten.</p><pre class="code" id="wCmd" style="white-space:pre-wrap;word-break:break-all">${esc(cmd)}</pre><p class="mut klein">Wird nur jetzt angezeigt. Enthält einen Schlüssel, der nur für diesen Worker gilt.</p><div style="text-align:right;margin-top:12px"><button class="knopf cy" data-wkopie>Kopieren</button> <button class="knopf" data-zu>Schliessen</button></div>`);
+        const m = modal(`<h2 style="margin-top:0">Befehl für den Server</h2><p>In die Konsole des Worker-Servers einfügen (z.B. DigitalOcean: Droplet → „Console“) und Enter drücken. Dauert ca. 10 Minuten.</p><pre class="code" id="wCmd" style="white-space:pre-wrap;word-break:break-all">${esc(cmd)}</pre><p class="mut klein">Wird nur jetzt angezeigt. Enthält einen Schlüssel, der nur für diesen Worker gilt.</p><div style="text-align:right;margin-top:12px"><button class="knopf cy" data-wkopie>Kopieren</button> <button class="knopf" data-zu>Schliessen</button></div>`);
         m.querySelector("[data-wkopie]").onclick = async () => { try { await navigator.clipboard.writeText(cmd); toast("Kopiert"); } catch (e) { toast("Bitte manuell markieren und kopieren"); } };
         return zeichne();
       }
-      if (d.wtrennen) { if (!confirm("Worker trennen? Der Server kann sich danach nicht mehr verbinden.")) return; await api("/integrationen/" + d.wtrennen + "/worker", { trennen: true }); return zeichne(); }
+      if (d.wtrennen) { if (!confirm("Worker trennen? Der Server kann sich danach nicht mehr verbinden (gilt für OpenHands und OpenClaw).")) return; await api("/integrationen/" + d.wtrennen + "/worker", { trennen: true }); return zeichne(); }
       if (d.igtest) { t.disabled = true; t.textContent = "Teste…"; await api("/integrationen/" + d.igtest + "/test", {}); return zeichne(); }
       if (d.igschalt) { await api("/integrationen/" + d.igschalt, { aktiv: d.an === "1" }); if (d.an === "1") await api("/integrationen/" + d.igschalt + "/test", {}); return zeichne(); }
       if (d.rep) { const r = await api("/system/reparatur/" + d.rep, {}); toast(typeof r.bericht === "string" ? r.bericht : (r.bericht.neuEingereiht.length + " neu eingereiht, " + r.bericht.verwaistGestoppt.length + " verwaist gestoppt")); return zeichne(); }

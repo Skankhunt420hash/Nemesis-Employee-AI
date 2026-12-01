@@ -3,20 +3,24 @@
    Der Worker holt Anfragen selbst ab (ausgehende HTTPS-Verbindung zu NEMESIS):
      POST /worker/abholen  (Bearer nxw_...)  -> naechste Anfragen (Long-Poll, max. 25 s), zugleich Lebenszeichen
      POST /worker/antwort  (Bearer nxw_...)  -> Ergebnis einer Anfrage
-   NEMESIS leitet nur dokumentierte OpenHands-Pfade weiter (Freigabeliste); der Worker prueft dieselbe Liste.
-   Der OpenHands-Schluessel bleibt auf dem Worker. Der Worker-Schluessel taugt fuer nichts anderes.
+   NEMESIS leitet nur dokumentierte Pfade (OpenHands, OpenClaw) weiter (Freigabeliste); der Worker prueft dieselbe Liste.
+   OpenHands- und OpenClaw-Schluessel bleiben auf dem Worker. Der Worker-Schluessel taugt fuer nichts anderes.
    ===================================================================== */
 "use strict";
 const crypto = require("crypto");
 
-// Dokumentierte OpenHands-Agent-Server-Pfade (docs/integrationen/openhands-endpunkte.md)
+// Dokumentierte Pfade je Ziel auf dem Worker:
+//   openhands: OpenHands Agent Server (docs/integrationen/openhands-endpunkte.md)
+//   openclaw:  OpenClaw Gateway (docs/gateway/health.md, tools-invoke-http-api.md, openai-http-api.md)
 const ERLAUBT = [/^\/alive$/, /^\/ready$/, /^\/health$/, /^\/server_info$/, /^\/api\/conversations(\/[A-Za-z0-9_.\/-]*)?(\?[A-Za-z0-9_=&%.-]*)?$/];
-const pfadErlaubt = (p) => typeof p === "string" && !p.includes("..") && ERLAUBT.some((r) => r.test(p));
+const ERLAUBT_OPENCLAW = [/^\/healthz$/, /^\/readyz$/, /^\/tools\/invoke$/, /^\/v1\/chat\/completions$/, /^\/v1\/models$/];
+const ZIELE = { openhands: ERLAUBT, openclaw: ERLAUBT_OPENCLAW };
+const pfadErlaubt = (p, ziel) => typeof p === "string" && !p.includes("..") && (ZIELE[ziel || "openhands"] || []).some((r) => r.test(p));
 const sha = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 
 function createRelay(opt) {
   opt = opt || {};
-  const warteschlange = [];          // { id, methode, pfad, body, ohneSchluessel }
+  const warteschlange = [];          // { id, ziel, methode, pfad, body, ohneSchluessel }
   const offen = new Map();           // id -> { ok, timer }
   const abholer = [];                // wartende Long-Polls: fn(auftraege)
   let zuletzt = null, info = null;
@@ -27,13 +31,14 @@ function createRelay(opt) {
   /** Anfrage ueber den Worker; gleiche Form wie basis.anfrage(): { status, j, text, kopf } */
   function anfrage(methode, pfad, o) {
     o = o || {};
-    if (!pfadErlaubt(pfad)) return Promise.reject(new Error("Pfad fuer den Worker nicht freigegeben: " + pfad));
+    const ziel = o.ziel || "openhands";
+    if (!pfadErlaubt(pfad, ziel)) return Promise.reject(new Error("Pfad fuer den Worker nicht freigegeben: " + pfad));
     if (!verbunden()) return Promise.reject(Object.assign(new Error("Worker ist nicht verbunden (letztes Lebenszeichen: " + (zuletzt ? new Date(zuletzt).toLocaleString("de-CH") : "nie") + ")"), { code: "ECONNREFUSED" }));
     const id = crypto.randomBytes(8).toString("hex");
     return new Promise((ok, nein) => {
       const timer = setTimeout(() => { offen.delete(id); const i = warteschlange.findIndex((a) => a.id === id); if (i >= 0) warteschlange.splice(i, 1); nein(Object.assign(new Error("Zeitlimit: Worker hat nicht geantwortet"), { name: "AbortError" })); }, o.ms || 30000);
       offen.set(id, { ok, timer });
-      warteschlange.push({ id, methode, pfad, body: o.body === undefined ? null : o.body, ohneSchluessel: !!o.ohneSchluessel });
+      warteschlange.push({ id, ziel, methode, pfad, body: o.body === undefined ? null : o.body, ohneSchluessel: !!o.ohneSchluessel });
       geben();
     });
   }
@@ -67,4 +72,4 @@ function schluesselPasst(token, hash) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-module.exports = { createRelay, neuerSchluessel, schluesselPasst, pfadErlaubt, ERLAUBT };
+module.exports = { createRelay, neuerSchluessel, schluesselPasst, pfadErlaubt, ERLAUBT, ERLAUBT_OPENCLAW, ZIELE };

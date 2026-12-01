@@ -32,7 +32,10 @@ Siehe [`deploy/env.example`](../deploy/env.example).
 | OpenHands Agent Server | ≈ 360 MB im Leerlauf, mehr bei Aufträgen | **Worker-PC** |
 | OpenClaw-Gateway | nicht gemessen (Node ≥ 24.16 nötig) | **Worker-PC** |
 
-## 2a. Worker-Server über Oracle Cloud Always Free (einfachster Weg für OpenHands)
+## 2a. Worker-Server für OpenHands + OpenClaw (empfohlen: zweites DigitalOcean-Droplet)
+Droplet: Ubuntu 24.04, mind. 2 GB RAM (OpenClaw allein läuft laut Doku ab 1 GB). In der Zentrale „Worker-Server verbinden“, Befehl in die Droplet-Konsole einfügen. Oracle Always Free geht genauso (oft ausgebucht, siehe unten).
+
+### Oracle Cloud Always Free
 1. Bei Oracle Cloud eine VM anlegen: **Ubuntu 24.04**, Form „Ampere A1“ (Always Free). Sonst nichts einstellen (keine Ports öffnen).
 2. In der Zentrale: Integrationen → OpenHands → **„Oracle-Worker verbinden“**. Den angezeigten Befehl kopieren.
 3. Auf der VM (SSH) einfügen, Enter. Das Skript installiert Python, Node, OpenHands 1.64.0 (nur lokal), den Worker und zwei systemd-Dienste (`nemesis-openhands`, `nemesis-worker`). Erneut ausführen = reparieren.

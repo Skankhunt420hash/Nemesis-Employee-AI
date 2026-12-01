@@ -12,7 +12,7 @@ Kennzeichnung: **E** = gegen einen echten externen Dienst · **P** = echter eige
 ## Ergebnisse pro Datei
 | Datei | Tests | Art | Inhalt |
 |---|---|---|---|
-| `worker.test.js` | 6 | E, P, V | Freigabeliste (gleich in NEMESIS und Worker-Programm), Worker-Schlüssel (nur Hash), Relay (nicht verbunden, Zeitlimit, `ohneSchluessel`), Adapter über Relay; **echter NEMESIS-Prozess + echtes Worker-Programm** (von `/worker/programm` geladen): Dateien öffentlich ohne Geheimnisse, Abholen nur mit Schlüssel, Verbinden nur mit Betreiber-Zugang, Test „ok“ inkl. Schutzprüfung, Trennen sperrt sofort; **ECHT: OpenHands 1.64.0 hinter dem Worker** (ohne Schlüssel 401) |
+| `worker.test.js` | 7 | E, P, V | Freigabeliste (gleich in NEMESIS und Worker-Programm), Worker-Schlüssel (nur Hash), Relay (nicht verbunden, Zeitlimit, `ohneSchluessel`), Adapter über Relay; **echter NEMESIS-Prozess + echtes Worker-Programm** (von `/worker/programm` geladen): Dateien öffentlich ohne Geheimnisse, Abholen nur mit Schlüssel, Verbinden nur mit Betreiber-Zugang, Test „ok“ inkl. Schutzprüfung, Trennen sperrt sofort; **ECHT: OpenHands 1.64.0 hinter dem Worker** (ohne Schlüssel 401) |
 | `schutz.test.js` | 2 | P | Zugangssperre vorher/nachher: 14 öffentliche Pfade erreichbar, 16 interne gesperrt, Betreiber-Pfad funktioniert |
 | `omniroute.test.js` | 9 | E, V, P | Phase 2: Klassen (Preis 0 + offizieller Präfix, eigene Modelle, `auto/*`/unbekannt/`ddgw` gesperrt), Modi FREE/LOCAL/PREMIUM/AUS, über den echten Rotator: nichts erlaubt → 403, Präfix freigegeben → Anfrage über OmniRoute mit Routing-Nachweis im Protokoll, Rotation pro Modell bei 429, Bezahlmodell nie angefragt (Ersatz ausgewiesen, ohne Ersatz 403), Leistungstest (JSON), Bibliothek, LOCAL MODE; **ECHT: NEMESIS → OmniRoute 3.8.54 → lokaler Test-Anbieter**, `ddgw` auch dort gesperrt |
 | `mobil.test.js` | 1 | P | iPhone 13: alle 14 Seiten über „Mehr“ angetippt, Layout exakt 390 px (kein Herauszoomen), keine JS-Fehler |
@@ -35,5 +35,6 @@ Kennzeichnung: **E** = gegen einen echten externen Dienst · **P** = echter eige
 | Echter KI-Aufruf über einen Gratis-Anbieter | Kein Anbieter-Schlüssel in der Entwicklungsumgebung. Die Gratis-Modelle von OmniRoute im Werkszustand (`ddgw`) sind keine offizielle API und werden nicht genutzt |
 | Echtes OpenClaw-Gateway | Node ≥ 24.16 nötig; Download in dieser Umgebung blockiert |
 | OpenHands-Programmierauftrag | Phase 3 (Adapter noch nicht gebaut; braucht zudem ein Modell) |
-| Installationsskript `install-worker.sh` auf einer echten Oracle-VM (ARM) | Keine VM in dieser Umgebung; nur `bash -n` geprüft. ARM-Tauglichkeit von `openhands-agent-server` **nicht getestet** |
+| Echtes OpenClaw-Gateway über den Worker (nur Ersatz-Gateway nach Doku getestet) | Node 24 in der Entwicklungsumgebung nicht ladbar (blockiert) |
+| Installationsskript `install-worker.sh` auf einem echten Server (DigitalOcean/Oracle) | Keine VM in dieser Umgebung; nur `bash -n` geprüft. ARM-Tauglichkeit von `openhands-agent-server` **nicht getestet** |
 | Lasttest, Backup-Wiederherstellung auf dem echten Server | späterer Schritt |

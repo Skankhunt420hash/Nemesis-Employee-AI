@@ -60,6 +60,9 @@ Erfolgskriterien Phase 2:
 - Worker-Relay, Worker-Programm, Installationsskript, Zentrale-Knopf „Oracle-Worker verbinden“. Echt getestet: OpenHands 1.64.0 → Worker → NEMESIS.
 - Für den Betreiber: Oracle-VM (Ubuntu 24.04, Ampere A1) anlegen, Befehl aus der Zentrale einfügen. Mehr nicht.
 
+## Worker für OpenHands + OpenClaw (01.12.2026): **TESTED** (lokal; OpenClaw nur Ersatz-Gateway)
+- Ein Befehl richtet auf einem zweiten Server OpenHands und OpenClaw ein. Oracle war ausgebucht; Empfehlung: zweites DigitalOcean-Droplet (Betreiber entscheidet über Kosten).
+
 ## Offene Blocker
 | Blocker | Wirkung | Was es braucht |
 |---|---|---|
@@ -68,6 +71,7 @@ Erfolgskriterien Phase 2:
 | 4-GB-Server | OpenHands/OpenClaw nicht auf dem Server | Oracle-Worker (DEPLOYMENT 2a), auf echter VM noch nicht getestet |
 
 ## Nächster Schritt (für eine neue Sitzung)
+0a. Deploy-Freigabe für den Worker mit OpenClaw abwarten; dann Droplet anlegen lassen, Befehl ausführen, beide Verbindungstests, Ergebnis in TEST_REPORT.
 0. Nach dem nächsten Installer-Lauf: Gast-Chat-Link von aussen öffnen (Sperre-Fix prüfen). Sobald der Betreiber die Oracle-VM hat: Befehl ausführen lassen, Ergebnis (ARM!) in TEST_REPORT eintragen.
 1. **Phase 2 abschließen:** Einen offiziellen Gratis-Anbieter verbinden (Schlüssel z.B. Groq/Gemini/OpenRouter in Lab → KI-Schlüssel, oder in OmniRoute), dann in der Zentrale unter Modell-Bibliothek „Testen“ drücken. Bei Erfolg Phase 2 → COMPLETED.
 2. **Phase 3: OpenHands Engine.** Adapter `integrationen/openhands.js` erweitern um (alle Endpunkte stehen in `docs/integrationen/openhands-endpunkte.md`):
