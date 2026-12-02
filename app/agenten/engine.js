@@ -296,6 +296,7 @@ function smtpSenden(cfg, mail) {
 }
 
 const { tresor } = require("./tresor.js");
+const { createProjekte } = require("./projekte.js");
 
 /* ---------------------------------------------------------------------
    Werkzeuge. art: lesen | schreiben | ausfuehren | destruktiv | extern
@@ -857,6 +858,7 @@ function createEngine(opt) {
       if (l.status !== "wartet_freigabe" && l.status !== "wartet_kontingent") {
         _statistik(tid, l.agentId, (s) => { s.laeufe++; if (l.status === "fertig") s.erfolgreich++; s.werkzeuge += l.zaehler.werkzeuge; });
         if (!l.eltern) melde({ mandant: tid, lauf: id, status: l.status, agent: l.agentName, ziel: kurz(l.ziel, 120), ergebnis: kurz(l.ergebnis || l.fehler, 300) });
+        if (!l.eltern && ["fertig", "fehler", "gestoppt"].includes(l.status)) { try { projekte.laufBeendet(tid, l); } catch (e) { console.warn("[projekte] " + e.message); } }
       }
       pumpe();
     }
@@ -1150,6 +1152,7 @@ function createEngine(opt) {
       l.status = "gestoppt"; l.ende = iso(); log(l, "stopp", { x: "Gestoppt von " + akteur }); laufSpeichern(l);
       audit(tid, akteur, "lauf.gestoppt", { lauf: id });
       const w = kindWarter.get(id); if (w) w();
+      if (!z && !l.eltern) { try { projekte.laufBeendet(tid, l); } catch (e) {} }
     }
     // Kinder mitstoppen
     for (const k of laeufeListe(tid).filter((x) => x.eltern === id && !["fertig", "fehler", "gestoppt"].includes(x.status))) stoppe(tid, k.id, akteur);
@@ -1167,6 +1170,7 @@ function createEngine(opt) {
   /* ---------- Neustart: offene Laeufe wieder aufnehmen ---------- */
   function wiederaufnehmen() {
     setTimeout(() => { try { selbstheilung("neustart"); } catch (e) {} }, 0);
+    setTimeout(() => { try { projekte.wiederaufnehmen(); } catch (e) { console.warn("[projekte] " + e.message); } }, 0);
     for (const m of mandanten()) for (const k of laeufeListe(m.id)) {
       if (k.eltern) continue;
       if (k.status === "laeuft" || k.status === "wartet") einreihen(m.id, k.id);
@@ -1270,6 +1274,9 @@ function createEngine(opt) {
     return f;
   }
 
+  /* ---------- Projekte: grosser Auftrag -> Team (projekte.js) ---------- */
+  const projekte = createProjekte({ datei, liesJson, schreibJson, agentenLaden, laufStarten, laufLaden, stoppe, llmFn, audit, mandantLaden, mandanten, zaehle, verbrauch, melde, jetzt });
+
   const api = {
     VERSION, werkzeuge, sandbox, entscheide, webLesen: (u) => webLesenFn(u),
     // Mandanten
@@ -1280,6 +1287,9 @@ function createEngine(opt) {
     // Laeufe
     laufStarten, laufLaden, laeufeListe, stoppe, stoppeAlle, notaus, freigabenListe, freigabeEntscheiden, wiederaufnehmen, get aktive() { return [...aktive.keys()]; },
     get notausAn() { return !!GLOBAL.notaus; },
+    // Projekte (Team-Auftraege)
+    projektNeu: projekte.neu, projekteListe: projekte.liste, projektLaden: projekte.laden, projektFreigeben: projekte.freigeben,
+    projektAbbrechen: (tid, pid, akteur) => projekte.abbrechen(tid, pid, akteur, "Abgebrochen"), _projekte: projekte,
     // Office
     office: _office, demoLaden, mailEingang, entwurfSenden: (t, id, ak, aend) => _entwurfSenden(t, id, ak, aend), entwurfVerwerfen, aktivitaet,
     // Audit, Kosten, Export

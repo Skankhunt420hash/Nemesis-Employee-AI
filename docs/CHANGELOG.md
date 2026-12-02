@@ -2,6 +2,14 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 02.12.2026: Etappe 4 / Phase 5: Projekte (ein Auftrag, ganzes Team)
+- **Neu:** `app/agenten/projekte.js`. Ein grosser Auftrag wird von der Projektleitung in höchstens 12 Aufgaben zerlegt, mit Mitarbeiter und Abhängigkeiten. Der Plan wird geprüft (nur vorhandene Mitarbeiter, Abhängigkeiten nur auf frühere Aufgaben, also keine Kreise; bei Fehlern eine Korrektur durch das Modell).
+- Standard: Der Plan wartet auf Freigabe, Mitarbeiter pro Aufgabe änderbar. Danach laufen unabhängige Aufgaben parallel, abhängige nacheinander, mit den Ergebnissen der Vorgänger im Auftrag. Gemeinsamer Projektordner.
+- Jede Aufgabe ist ein normaler Lauf mit den Rechten und Freigaben des Mitarbeiters. Eine Wiederholung bei Fehlern, sonst Ende mit Teilergebnis; abhängige Aufgaben starten dann nicht. Abschluss: Prüfung und **ein Gesamtergebnis**. Abbrechen stoppt laufende Aufgaben. Gratis-Kontingent leer: Pause statt Fehler. Nach Neustart wird fortgesetzt. Audit für jeden Schritt, Handy-Meldungen bei „Plan wartet“, „fertig“, „Fehler“.
+- **Zentrale:** neue Seite „Projekte“ (anlegen, Plan prüfen und freigeben, Aufgaben mit Status und Protokoll, Gesamtergebnis). Handy-Layout der Projekt- und Auftragsdetails korrigiert (Spalten untereinander).
+- **Tests:** 83 bestanden, 0 fehlgeschlagen, 5 übersprungen; neu `projekte.test.js` (6 Tests). Handy-Test inklusive Projekte bestanden. Der Test schlägt bei absichtlich eingebautem Fehler an (geprüft).
+- **Nicht getestet:** mit einem echten Gratis-Modell (hier kein Schlüssel). Das geschieht nach dem Deploy auf deinem Server.
+
 ## 01.12.2026: Worker-Server für OpenHands **und** OpenClaw
 - Ein Worker-Server (z.B. zweites DigitalOcean-Droplet, Ubuntu 24.04) bedient beide: ein Befehl, ein Worker-Schlüssel, eine Verbindung. „Verbinden“/„Trennen“ gilt für beide Integrationen.
 - Installer: Node.js 24 (Bezugsweg laut offizieller OpenClaw-Anleitung für DigitalOcean), `openclaw@2026.11.6` global, Gateway als systemd-Dienst nur an 127.0.0.1:18789 mit zufälligem Token (`OPENCLAW_GATEWAY_TOKEN`), Auslagerungsspeicher auf kleinen Servern. Scheitert OpenClaw, läuft OpenHands trotzdem.

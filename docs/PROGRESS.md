@@ -60,6 +60,10 @@ Erfolgskriterien Phase 2:
 - Worker-Relay, Worker-Programm, Installationsskript, Zentrale-Knopf „Oracle-Worker verbinden“. Echt getestet: OpenHands 1.64.0 → Worker → NEMESIS.
 - Für den Betreiber: Oracle-VM (Ubuntu 24.04, Ampere A1) anlegen, Befehl aus der Zentrale einfügen. Mehr nicht.
 
+## Etappe 4 / Phase 5: Projekte (02.12.2026): **TESTED** (Skript-Modell); echtes Gratis-Modell nach Deploy
+- Entscheid Betreiber 02.12.: OpenHands/OpenClaw warten auf ein neues Gerät; erst alles andere fertigstellen (Etappen 4–7).
+- Nächste Etappe: 5 (Mitarbeiter lernen: Skill Factory + Gedächtnis/Autonomie, Phase 6+7).
+
 ## Worker für OpenHands + OpenClaw (01.12.2026): **TESTED** (lokal; OpenClaw nur Ersatz-Gateway)
 - Ein Befehl richtet auf einem zweiten Server OpenHands und OpenClaw ein. Oracle war ausgebucht; Empfehlung: zweites DigitalOcean-Droplet (Betreiber entscheidet über Kosten).
 

@@ -162,6 +162,12 @@ function createHttp(engine, opt) {
       }
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/stopp$/)) && POST) return sende(res, 200, engine.stoppe(tid, x[1], A)), true;
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/freigabe$/)) && POST) return sende(res, 200, { lauf: engine.freigabeEntscheiden(tid, x[1], await lies(req), A) }), true;
+      // Projekte: grosser Auftrag -> Plan -> Freigabe -> Team -> Gesamtergebnis
+      if (q === "/projekte" && !POST) return sende(res, 200, { projekte: engine.projekteListe(tid) }), true;
+      if (q === "/projekte" && POST) return sende(res, 200, { projekt: engine.projektNeu(tid, await lies(req), A) }), true;
+      if ((x = q.match(/^\/projekte\/(p[0-9a-f]{12})$/)) && !POST) return sende(res, 200, { projekt: engine.projektLaden(tid, x[1]) }), true;
+      if ((x = q.match(/^\/projekte\/(p[0-9a-f]{12})\/freigabe$/)) && POST) return sende(res, 200, { projekt: engine.projektFreigeben(tid, x[1], await lies(req), A) }), true;
+      if ((x = q.match(/^\/projekte\/(p[0-9a-f]{12})\/abbrechen$/)) && POST) return sende(res, 200, { projekt: engine.projektAbbrechen(tid, x[1], A) }), true;
       if (q === "/stopp-alle" && POST) return sende(res, 200, engine.stoppeAlle(tid, A)), true;
       if (q === "/freigaben" && !POST) return sende(res, 200, { freigaben: engine.freigabenListe(tid) }), true;
       if (q === "/dateien" && !POST) return sende(res, 200, { dateien: engine.dateien(tid, url.searchParams.get("projekt") || "") }), true;

@@ -130,6 +130,16 @@ iframe.vorschau{width:100%;height:520px;border:1px solid var(--linie);border-rad
   .kopf h1{font-size:22px}.kpi .wert{font-size:24px}
   table.t.mobil thead{display:none}table.t.mobil tr{display:block;border-bottom:1px solid var(--linie);padding:8px 0}table.t.mobil td{display:block;border:0;padding:3px 4px}
 }
+.pjliste{display:flex;flex-direction:column;gap:8px}
+.pjzeile{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:space-between;align-items:center;text-align:left;width:100%;background:var(--karte2);border:1px solid var(--linie);border-radius:10px;padding:12px 14px;cursor:pointer;color:inherit;font:inherit}
+.pjzeile:hover,.pjzeile:focus-visible{border-color:var(--linie2)}
+.pjziel{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
+.pjinfo{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pjaufgaben{display:flex;flex-direction:column;gap:10px}
+.pjauf{border:1px solid var(--linie);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pjraster{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+@media (max-width:760px){.pjraster{grid-template-columns:minmax(0,1fr)}}
+.pjkopf{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -142,7 +152,7 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 const BASIS = location.pathname.replace(/\/zentrale\/?$/, "");
 const API = BASIS + "/zentrale/api";
 let TOKEN = ""; try { TOKEN = localStorage.getItem("nx:zentrale:token") || ""; } catch (e) {}
-const S = { ich: null, katalog: null, mandanten: [], tid: "", seite: "uebersicht", daten: {}, laufId: "", agentId: "", timer: null, tab: "" };
+const S = { ich: null, katalog: null, mandanten: [], tid: "", seite: "uebersicht", daten: {}, laufId: "", agentId: "", projektId: "", timer: null, tab: "" };
 try { const m = JSON.parse(localStorage.getItem("nx:zentrale:ui") || "{}"); if (m.tid) S.tid = m.tid; if (m.seite) S.seite = m.seite; } catch (e) {}
 const merkeUi = () => { try { localStorage.setItem("nx:zentrale:ui", JSON.stringify({ tid: S.tid, seite: S.seite })); } catch (e) {} };
 
@@ -158,7 +168,8 @@ const mApi = (p, b) => api("/m/" + S.tid + p, b);
 function toast(t, err) { const d = document.createElement("div"); d.className = "toast" + (err ? " err" : ""); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), err ? 6000 : 3000); }
 const zeit = (t) => { if (!t) return "–"; const d = new Date(t); return d.toLocaleDateString("de-CH", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" }); };
 const seit = (t) => { const s = Math.round((Date.now() - Date.parse(t)) / 1000); return s < 60 ? s + " s" : s < 3600 ? Math.round(s / 60) + " min" : s < 86400 ? Math.round(s / 3600) + " h" : Math.round(s / 86400) + " T"; };
-const STATUS = { laeuft: ["lauf", "Läuft"], wartet: ["lauf", "In Warteschlange"], wartet_freigabe: ["warn", "Wartet auf dich"], wartet_kontingent: ["warn", "Pausiert: Gratis-Kontingent"], fertig: ["ok", "Fertig"], fehler: ["err", "Fehler"], gestoppt: ["", "Gestoppt"] };
+const STATUS = { laeuft: ["lauf", "Läuft"], wartet: ["lauf", "In Warteschlange"], wartet_freigabe: ["warn", "Wartet auf dich"], wartet_kontingent: ["warn", "Pausiert: Gratis-Kontingent"], fertig: ["ok", "Fertig"], fehler: ["err", "Fehler"], gestoppt: ["", "Gestoppt"],
+  planung: ["lauf", "Plant"], pruefung: ["lauf", "Prüft Ergebnis"], abgebrochen: ["", "Abgebrochen"], offen: ["", "Offen"], uebersprungen: ["", "Übersprungen"] };
 const statusChip = (s) => { const [k, t] = STATUS[s] || ["", s]; return `<span class="chip ${k}"><span class="punkt ${s === "laeuft" ? "puls" : ""}"></span>${esc(t)}</span>`; };
 
 /* ================= Avatar-Generator (SVG, deterministisch) ================= */
@@ -207,7 +218,7 @@ function avatarSvg(av, name, groesse) {
 /* ================= Navigation ================= */
 const SEITEN = [
   ["uebersicht", "◈", "Übersicht"], ["agenten", "◉", "Agenten"], ["auftraege", "▶", "Aufträge"], ["freigaben", "✓", "Freigaben"],
-  ["office", "✉", "Office"], ["dateien", "▤", "Dateien"], ["kosten", "₣", "Kosten"], ["audit", "⛨", "Audit-Log"], ["einstellungen", "⚙", "Einstellungen"],
+  ["projekte", "⬡", "Projekte"], ["office", "✉", "Office"], ["dateien", "▤", "Dateien"], ["kosten", "₣", "Kosten"], ["audit", "⛨", "Audit-Log"], ["einstellungen", "⚙", "Einstellungen"],
 ];
 function nav() {
   const fr = (S.daten.uebersicht && S.daten.uebersicht.freigaben) || 0;
@@ -370,9 +381,64 @@ async function laufDetail() {
   ${l.ergebnis ? `<div class="karte" style="border-color:rgba(61,220,151,.4);margin-bottom:14px"><h3>✓ Ergebnis</h3><div class="mailtext">${esc(l.ergebnis)}</div></div>` : ""}
   ${l.fehler ? `<div class="hinweis rot" style="margin-bottom:14px">${esc(l.fehler)}</div>` : ""}
   ${l.vorschauUrl ? `<div class="karte" style="margin-bottom:14px"><h3>Vorschau <a class="knopf klein" style="margin-left:auto" target="_blank" rel="noopener" href="${location.origin}/zentrale/${esc(l.vorschauUrl)}">In neuem Tab ↗</a></h3><iframe class="vorschau" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" src="${location.origin}/zentrale/${esc(l.vorschauUrl)}"></iframe></div>` : ""}
-  <div class="raster" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div class="karte"><h3>Ausführungsprotokoll</h3><div class="zeitleiste">${ev}</div></div>
+  <div class="raster pjraster"><div class="karte"><h3>Ausführungsprotokoll</h3><div class="zeitleiste">${ev}</div></div>
   <div class="karte"><h3>Rechte in diesem Lauf</h3><div class="mut klein">Eingefroren beim Start · Autonomie ${l.autonomie}</div><table class="t" style="margin-top:8px"><tbody>${Object.entries(l.rechte).filter(([, v]) => v !== "aus").map(([k, v]) => `<tr><td class="mono klein">${esc(k)}</td><td class="klein">${esc(S.katalog.modi.find((m) => m.id === v).text)}</td></tr>`).join("")}</tbody></table>
   <h3 style="margin-top:18px">Dateien <button class="knopf klein" style="margin-left:auto" data-projekt="${esc(l.projekt)}">Öffnen</button></h3><div class="mut klein mono">Projekt: ${esc(l.projekt)}</div></div></div>`;
+}
+
+/* ---------- Projekte: grosser Auftrag -> Team ---------- */
+const PJ_AKTIV = ["planung", "wartet_freigabe", "laeuft", "pruefung", "wartet_kontingent"];
+SEITE.projekte = async () => {
+  if (S.projektId) return projektDetail();
+  const l = (await mApi("/projekte")).projekte;
+  S.auto = l.some((p) => PJ_AKTIV.includes(p.status)) ? 4000 : 0;
+  return kopf("Projekte", "Ein großer Auftrag für dein ganzes Team. NEMESIS plant, verteilt die Arbeit, prüft und fasst alles zu einem Ergebnis zusammen.") +
+  `<div class="karte" style="margin-bottom:14px"><h3>Neues Projekt</h3>
+    <textarea class="e" id="pjZiel" rows="4" placeholder="Zum Beispiel: Erstelle für Coiffeur Bella eine Terminseite, recherchiere dafür die Preise von drei Salons in Zürich und schreibe einen Begrüssungstext."></textarea>
+    <div class="zeile" style="margin-top:10px;flex-wrap:wrap;gap:12px;align-items:center">
+      <label class="klein" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pjFrei" checked> Plan vor dem Start mir zeigen</label>
+      <label class="klein" style="display:flex;gap:8px;align-items:center">Zeit pro Aufgabe <input class="e" id="pjStd" type="number" min="0.1" max="12" step="0.5" value="1" style="width:80px"> h</label>
+      <button class="knopf pri" data-pjstart style="margin-left:auto">Projekt starten</button></div></div>
+  <div class="karte">${l.length ? `<div class="pjliste">${l.map((p) => `<button class="pjzeile" data-pj="${p.id}"><span class="pjziel">${esc(p.ziel)}</span><span class="pjinfo">${statusChip(p.status)}<span class="mut klein">${p.fertig}/${p.aufgaben} Aufgaben · ${zeit(p.erstellt)}</span></span></button>`).join("")}</div>`
+    : `<div class="leer">Noch kein Projekt. Beschreibe oben einen Auftrag, NEMESIS macht daraus einen Plan für dein Team.</div>`}</div>`;
+};
+async function projektDetail() {
+  const { projekt: p } = await mApi("/projekte/" + S.projektId);
+  S.auto = PJ_AKTIV.includes(p.status) ? 3000 : 0;
+  const agenten = (S.daten.uebersicht && S.daten.uebersicht.agenten) || [];
+  const titel = (id) => (p.aufgaben.find((a) => a.id === id) || {}).titel || id;
+  const frei = p.status === "wartet_freigabe";
+  const aufgaben = p.aufgaben.map((a) => `<div class="pjauf">
+      <div class="pjkopf"><b>${esc(a.titel)}</b>${statusChip(a.status)}</div>
+      <div class="mut klein">${esc(a.beschreibung)}</div>
+      <div class="klein" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        ${frei && agenten.length ? `<label class="klein">Mitarbeiter <select class="e" data-pjwer="${esc(a.id)}" style="width:auto;display:inline-block">${agenten.map((g) => `<option value="${esc(g.id)}" ${g.id === a.agentId ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>` : `<span>👤 ${esc(a.agentName)}</span>`}
+        ${a.nach.length ? `<span class="mut">nach: ${a.nach.map((n) => esc(titel(n))).join(", ")}</span>` : `<span class="mut">sofort startbar</span>`}
+        ${a.versuche > 1 ? `<span class="mut">Versuch ${a.versuche}</span>` : ""}
+        ${a.lauf ? `<button class="knopf klein" data-lauf="${esc(a.lauf)}">Protokoll</button>` : ""}</div>
+      ${a.fehler && a.status !== "fertig" ? `<div class="hinweis rot klein">${esc(a.fehler)}</div>` : ""}
+      ${a.ergebnis ? `<details><summary class="klein" style="cursor:pointer">Ergebnis</summary><div class="mailtext">${esc(a.ergebnis)}</div></details>` : ""}</div>`).join("");
+  const b = p.bewertung;
+  return kopf("Projekt", esc(p.ziel), `<button class="knopf" data-zurueck>← Zurück</button>${PJ_AKTIV.includes(p.status) ? `<button class="knopf gefahr" data-pjabbruch="${p.id}">■ Abbrechen</button>` : ""}`) +
+  `<div class="raster r4" style="margin-bottom:14px">
+    <div class="karte kpi"><div class="lbl">Status</div><div style="margin-top:6px">${statusChip(p.status)}</div></div>
+    <div class="karte kpi"><div class="lbl">Aufgaben</div><div class="wert">${p.aufgaben.filter((a) => a.status === "fertig").length}/${p.aufgaben.length}</div><div class="unter">fertig</div></div>
+    <div class="karte kpi"><div class="lbl">Team</div><div class="wert">${new Set(p.aufgaben.map((a) => a.agentId)).size}</div><div class="unter">Mitarbeiter</div></div>
+    <div class="karte kpi"><div class="lbl">Gestartet</div><div class="unter" style="margin-top:8px">${zeit(p.erstellt)}${p.ende ? "<br>Ende " + zeit(p.ende) : ""}</div></div></div>
+  ${p.status === "planung" ? `<div class="hinweis" style="margin-bottom:14px">NEMESIS erstellt gerade den Plan …</div>` : ""}
+  ${p.status === "wartet_kontingent" ? `<div class="hinweis" style="margin-bottom:14px">Pausiert: Das Gratis-Kontingent ist aufgebraucht. Es geht automatisch weiter${p.weiterAb ? " ab " + zeit(new Date(p.weiterAb).toISOString()) : ""}.</div>` : ""}
+  ${frei ? `<div class="karte" style="border-color:var(--gelb);margin-bottom:14px"><h3>⚠ Plan prüfen</h3><div class="mut">${esc(p.analyse || "")}</div>
+    <div class="mut klein" style="margin-top:6px">Du kannst pro Aufgabe den Mitarbeiter ändern. Erst nach „Freigeben“ startet das Team.</div>
+    <div class="zeile" style="margin-top:10px;flex-wrap:wrap"><button class="knopf pri" data-pjfrei="${p.id}">Freigeben &amp; starten</button><button class="knopf gefahr" data-pjablehnen="${p.id}">Ablehnen</button></div></div>` : ""}
+  ${p.ergebnis ? `<div class="karte" style="border-color:rgba(61,220,151,.4);margin-bottom:14px"><h3>✓ ${p.status === "fertig" ? "Gesamtergebnis" : "Teilergebnis"}</h3>
+    ${b && b.erfuellt === false ? `<div class="hinweis klein">Laut Prüfung ist der Auftrag nicht ganz erfüllt.${b.offen && b.offen.length ? " Offen: " + b.offen.map(esc).join("; ") : ""}</div>` : ""}
+    ${b && b.hinweis ? `<div class="hinweis klein">${esc(b.hinweis)}</div>` : ""}
+    <div class="mailtext">${esc(p.ergebnis)}</div>
+    <div style="margin-top:10px"><button class="knopf klein" data-projekt="${esc(p.id)}">Dateien des Projekts</button></div></div>` : ""}
+  ${p.fehler ? `<div class="hinweis rot" style="margin-bottom:14px">${esc(p.fehler)}</div>` : ""}
+  <div class="raster pjraster">
+    <div class="karte"><h3>Aufgaben</h3><div class="pjaufgaben">${aufgaben || '<div class="leer">Noch kein Plan.</div>'}</div></div>
+    <div class="karte"><h3>Verlauf</h3><div class="zeitleiste">${p.log.slice().reverse().slice(0, 60).map((e) => `<div class="ereignis" style="--farbe:var(--text3)"><div class="zt">${zeit(e.t)}</div><div class="tx">${esc(e.x)}</div></div>`).join("")}</div></div></div>`;
 }
 
 SEITE.freigaben = async () => {
@@ -608,7 +674,7 @@ function binde() {
       if (t.id === "abmelden") { ev.preventDefault(); try { localStorage.removeItem("nx:zentrale:token"); } catch (e) {} location.reload(); return; }
       if (t.id === "notausAn") { if (confirm("NOTAUS: Alle Agenten aller Kunden sofort stoppen und neue Aufträge sperren?")) { await api("/notaus", { an: true }); await laden(); zeichne(); } return; }
       if (t.id === "notausAus") { await api("/notaus", { an: false }); await laden(); zeichne(); return; }
-      if (d.seite) return geh(d.seite, { laufId: "", agentId: "", tab: "" });
+      if (d.seite) return geh(d.seite, { laufId: "", agentId: "", projektId: "", tab: "" });
       if (d.lauf) return geh("auftraege", { laufId: d.lauf });
       if (d.agent) return geh("agenten", { agentId: d.agent, tab: "" });
       if (d.tidwahl) { S.tid = d.tidwahl; merkeUi(); await laden(); return geh("uebersicht"); }
@@ -620,7 +686,19 @@ function binde() {
       }
       if ("neuagent" in d) { ENTWURF = null; return geh("agenten", { agentId: "neu", tab: "" }); }
       if ("neuauftrag" in d) return neuerAuftrag(d.neuauftrag);
-      if ("zurueck" in d) { ENTWURF = null; return geh(S.seite, { laufId: "", agentId: "" }); }
+      if ("zurueck" in d) { ENTWURF = null; return geh(S.seite, { laufId: "", agentId: "", projektId: "" }); }
+      if (d.pj) return geh("projekte", { projektId: d.pj });
+      if ("pjstart" in d) {
+        const ziel = $("#pjZiel").value.trim(); if (ziel.length < 10) return toast("Beschreibe den Auftrag in mindestens einem Satz");
+        t.disabled = true; const r = await mApi("/projekte", { ziel, freigabe: $("#pjFrei").checked, stunden: +$("#pjStd").value || 1 });
+        toast("Projekt angelegt, NEMESIS plant"); return geh("projekte", { projektId: r.projekt.id });
+      }
+      if (d.pjfrei) {
+        const zuweisung = {}; document.querySelectorAll("[data-pjwer]").forEach((x) => { zuweisung[x.dataset.pjwer] = x.value; });
+        await mApi("/projekte/" + d.pjfrei + "/freigabe", { ok: true, zuweisung }); toast("Plan freigegeben, das Team legt los"); return zeichne();
+      }
+      if (d.pjablehnen) { if (!confirm("Plan ablehnen? Das Projekt wird beendet.")) return; await mApi("/projekte/" + d.pjablehnen + "/freigabe", { ok: false }); return zeichne(); }
+      if (d.pjabbruch) { if (!confirm("Projekt abbrechen? Laufende Aufgaben werden gestoppt.")) return; await mApi("/projekte/" + d.pjabbruch + "/abbrechen", {}); toast("Abgebrochen"); return zeichne(); }
       if ("stoppalle" in d) { if (confirm("Alle laufenden Aufträge dieses Kunden stoppen?")) { const r = await mApi("/stopp-alle", {}); toast(r.gestoppt + " gestoppt"); zeichne(); } return; }
       if (d.stopp) { await mApi("/laeufe/" + d.stopp + "/stopp", {}); toast("Gestoppt"); return zeichne(); }
       if (d.tab) { S.tab = d.tab; return zeichne(); }
