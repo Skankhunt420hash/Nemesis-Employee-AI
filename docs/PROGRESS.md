@@ -60,6 +60,10 @@ Erfolgskriterien Phase 2:
 - Worker-Relay, Worker-Programm, Installationsskript, Zentrale-Knopf „Oracle-Worker verbinden“. Echt getestet: OpenHands 1.64.0 → Worker → NEMESIS.
 - Für den Betreiber: Oracle-VM (Ubuntu 24.04, Ampere A1) anlegen, Befehl aus der Zentrale einfügen. Mehr nicht.
 
+## Werkzeug-Fabrik / Phase 6 (03.12.2026): **TESTED** (Skript-Modell, Werkzeug-Code echt isoliert)
+- Agenten-Generator (03.12.) und Werkzeug-Fabrik fertig. Noch nicht deployed (wartet auf „Ja, deploy“).
+- Nächster Schritt: Vollautomatik (Zeitpläne, Auslöser Telegram/E-Mail/Webhook), dann eigener Browser, dann NEMESIS Coder + Software-Team.
+
 ## Etappe 4 / Phase 5: Projekte (02.12.2026): **TESTED** (Skript-Modell); echtes Gratis-Modell nach Deploy
 - Entscheid Betreiber 02.12.: OpenHands/OpenClaw warten auf ein neues Gerät; erst alles andere fertigstellen (Etappen 4–7).
 - **Ziel des Betreibers (02.12.):** selbst grosse Agenten bauen (Coder, Recherche, Video) und Schwärme mit festen Rollen (Planer, Architekt, Builder, Bug-Fixer, Prüfer) am selben Ergebnis.

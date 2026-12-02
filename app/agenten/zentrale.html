@@ -152,7 +152,7 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 const BASIS = location.pathname.replace(/\/zentrale\/?$/, "");
 const API = BASIS + "/zentrale/api";
 let TOKEN = ""; try { TOKEN = localStorage.getItem("nx:zentrale:token") || ""; } catch (e) {}
-const S = { ich: null, katalog: null, mandanten: [], tid: "", seite: "uebersicht", daten: {}, laufId: "", agentId: "", projektId: "", timer: null, tab: "" };
+const S = { ich: null, katalog: null, mandanten: [], tid: "", seite: "uebersicht", daten: {}, laufId: "", agentId: "", projektId: "", wzName: "", timer: null, tab: "" };
 try { const m = JSON.parse(localStorage.getItem("nx:zentrale:ui") || "{}"); if (m.tid) S.tid = m.tid; if (m.seite) S.seite = m.seite; } catch (e) {}
 const merkeUi = () => { try { localStorage.setItem("nx:zentrale:ui", JSON.stringify({ tid: S.tid, seite: S.seite })); } catch (e) {} };
 
@@ -169,7 +169,8 @@ function toast(t, err) { const d = document.createElement("div"); d.className = 
 const zeit = (t) => { if (!t) return "–"; const d = new Date(t); return d.toLocaleDateString("de-CH", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" }); };
 const seit = (t) => { const s = Math.round((Date.now() - Date.parse(t)) / 1000); return s < 60 ? s + " s" : s < 3600 ? Math.round(s / 60) + " min" : s < 86400 ? Math.round(s / 3600) + " h" : Math.round(s / 86400) + " T"; };
 const STATUS = { laeuft: ["lauf", "Läuft"], wartet: ["lauf", "In Warteschlange"], wartet_freigabe: ["warn", "Wartet auf dich"], wartet_kontingent: ["warn", "Pausiert: Gratis-Kontingent"], fertig: ["ok", "Fertig"], fehler: ["err", "Fehler"], gestoppt: ["", "Gestoppt"],
-  planung: ["lauf", "Plant"], pruefung: ["lauf", "Prüft Ergebnis"], abgebrochen: ["", "Abgebrochen"], offen: ["", "Offen"], uebersprungen: ["", "Übersprungen"] };
+  planung: ["lauf", "Plant"], pruefung: ["lauf", "Prüft Ergebnis"], abgebrochen: ["", "Abgebrochen"], offen: ["", "Offen"], uebersprungen: ["", "Übersprungen"],
+  entwurf: ["", "Entwurf"], getestet: ["warn", "Getestet · wartet auf Freigabe"], freigegeben: ["ok", "Freigegeben"] };
 const statusChip = (s) => { const [k, t] = STATUS[s] || ["", s]; return `<span class="chip ${k}"><span class="punkt ${s === "laeuft" ? "puls" : ""}"></span>${esc(t)}</span>`; };
 
 /* ================= Avatar-Generator (SVG, deterministisch) ================= */
@@ -218,7 +219,7 @@ function avatarSvg(av, name, groesse) {
 /* ================= Navigation ================= */
 const SEITEN = [
   ["uebersicht", "◈", "Übersicht"], ["agenten", "◉", "Agenten"], ["auftraege", "▶", "Aufträge"], ["freigaben", "✓", "Freigaben"],
-  ["projekte", "⬡", "Projekte"], ["office", "✉", "Office"], ["dateien", "▤", "Dateien"], ["kosten", "₣", "Kosten"], ["audit", "⛨", "Audit-Log"], ["einstellungen", "⚙", "Einstellungen"],
+  ["projekte", "⬡", "Projekte"], ["werkzeuge", "⚒", "Werkzeuge"], ["office", "✉", "Office"], ["dateien", "▤", "Dateien"], ["kosten", "₣", "Kosten"], ["audit", "⛨", "Audit-Log"], ["einstellungen", "⚙", "Einstellungen"],
 ];
 function nav() {
   const fr = (S.daten.uebersicht && S.daten.uebersicht.freigaben) || 0;
@@ -333,7 +334,8 @@ async function studio() {
     <label class="f">Frisur</label><div class="wahl">${[0, 1, 2, 3, 4].map((i) => `<button class="${E.avatar.frisur === i ? "an" : ""}" data-av="frisur" data-wert="${i}">Stil ${i + 1}</button>`).join("")}</div>
     <label class="f">Accessoire</label><div class="wahl">${["", "headset", "brille", "lupe", "krone", "kopfhoerer", "helm"].map((x) => `<button class="${E.avatar.accessoire === x ? "an" : ""}" data-av="accessoire" data-wert="${x}">${x || "keins"}</button>`).join("")}</div>`;
   if (tab === "rechte") {
-    const gr = {}; for (const w of kat.werkzeuge) (gr[w.kategorie] = gr[w.kategorie] || []).push(w);
+    let eigene = []; try { eigene = (await mApi("/werkzeuge")).werkzeuge.filter((w) => w.aktiv).map((w) => ({ name: w.werkzeug, art: "lesen", kategorie: "Eigene Werkzeuge (Werkzeug-Fabrik)", text: w.beschreibung || w.titel })); } catch (e) {}
+    const gr = {}; for (const w of kat.werkzeuge.concat(eigene)) (gr[w.kategorie] = gr[w.kategorie] || []).push(w);
     body = `<div class="hinweis cy">Rechte werden <b>bei jeder Ausführung auf dem Server geprüft</b>. Der Agent kann sie nicht selbst ändern. Aktionen nach aussen (z.B. E-Mail senden) brauchen immer eine Freigabe, ausser der Betreiber erlaubt es ausdrücklich.</div>
     <label class="f">Autonomie-Level: ${E.autonomie} · ${esc(kat.autonomie[E.autonomie].name)}</label>
     <input type="range" class="regler" min="0" max="3" step="1" value="${E.autonomie}" data-feld="autonomie"><div class="mut klein">${esc(kat.autonomie[E.autonomie].text)}</div>
@@ -389,6 +391,46 @@ async function laufDetail() {
   <div class="raster pjraster"><div class="karte"><h3>Ausführungsprotokoll</h3><div class="zeitleiste">${ev}</div></div>
   <div class="karte"><h3>Rechte in diesem Lauf</h3><div class="mut klein">Eingefroren beim Start · Autonomie ${l.autonomie}</div><table class="t" style="margin-top:8px"><tbody>${Object.entries(l.rechte).filter(([, v]) => v !== "aus").map(([k, v]) => `<tr><td class="mono klein">${esc(k)}</td><td class="klein">${esc(S.katalog.modi.find((m) => m.id === v).text)}</td></tr>`).join("")}</tbody></table>
   <h3 style="margin-top:18px">Dateien <button class="knopf klein" style="margin-left:auto" data-projekt="${esc(l.projekt)}">Öffnen</button></h3><div class="mut klein mono">Projekt: ${esc(l.projekt)}</div></div></div>`;
+}
+
+/* ---------- Werkzeug-Fabrik ---------- */
+SEITE.werkzeuge = async () => {
+  if (S.wzName) return werkzeugDetail();
+  S.auto = 0;
+  const { werkzeuge: l, isolation } = await mApi("/werkzeuge");
+  return kopf("Werkzeuge", "Eigene Fähigkeiten für deine Agenten. Ein Agent mit dem Werkzeug „werkzeug_bauen“ baut und testet sie selbst, oder du legst sie hier an. Nutzbar erst nach deiner Freigabe.") +
+  `<div class="hinweis cy" style="margin-bottom:14px">Eigene Werkzeuge rechnen und verarbeiten Daten: kein Dateizugriff, kein Internet, max. 5 s und 64 MB. Sie laufen getrennt vom Server (${esc(isolation)}). Welche Agenten sie nutzen dürfen, stellst du im Avatar Studio unter „Werkzeuge &amp; Rechte“ ein.</div>
+  <div class="karte" style="margin-bottom:14px">${l.length ? `<div class="pjliste">${l.map((w) => `<button class="pjzeile" data-wz="${esc(w.name)}"><span class="pjziel"><b class="mono">${esc(w.werkzeug)}</b> · ${esc(w.titel)}<br><span class="mut klein">${esc(w.beschreibung)}</span></span><span class="pjinfo">${statusChip(w.status)}<span class="mut klein">${w.aktiv ? "aktiv: v" + w.aktiv : ""}${w.neueste && w.neueste !== w.aktiv ? " · neueste: v" + w.neueste : ""}</span></span></button>`).join("")}</div>`
+    : `<div class="leer">Noch keine eigenen Werkzeuge. Gib zum Beispiel deinem Entwickler-Agenten den Auftrag: „Baue ein Werkzeug, das aus Netto-Preisen Brutto-Preise mit 8,1 % MWST rechnet.“</div>`}</div>
+  <details class="karte" style="margin-bottom:14px"><summary style="cursor:pointer"><b>＋ Werkzeug selbst anlegen</b></summary>
+    <div class="raster r2" style="margin-top:10px"><div><label class="f">Name (a-z, 0-9, _)</label><input class="e mono" id="wzName" placeholder="preis_mwst"></div><div><label class="f">Titel</label><input class="e" id="wzTitel" placeholder="Preis mit MWST"></div></div>
+    <label class="f">Beschreibung (das liest der Agent)</label><input class="e" id="wzBeschr" placeholder="Rechnet einen Netto-Preis in Brutto um">
+    <label class="f">Beispiel-Eingabe</label><input class="e mono" id="wzArgs" placeholder='{"netto":100,"satz":8.1}'>
+    <label class="f">Code</label><textarea class="e mono" id="wzCode" rows="7" placeholder="module.exports = function (eingabe) {&#10;  return { brutto: Math.round(eingabe.netto * (1 + eingabe.satz / 100) * 100) / 100 };&#10;};"></textarea>
+    <label class="f">Tests (JSON)</label><textarea class="e mono" id="wzTests" rows="3" placeholder='[{"eingabe":{"netto":100,"satz":8.1},"erwartet":{"brutto":108.1}}]'></textarea>
+    <div class="zeile" style="margin-top:10px"><button class="knopf pri" data-wzneu>Speichern &amp; testen</button></div></details>
+  <details class="karte"><summary style="cursor:pointer"><b>Werkzeug importieren</b></summary>
+    <div class="mut klein" style="margin-top:8px">Inhalt einer exportierten Werkzeug-Datei einfügen. Es wird neu getestet und muss wieder freigegeben werden.</div>
+    <textarea class="e mono" id="wzImport" rows="4" style="margin-top:8px"></textarea><div class="zeile" style="margin-top:8px"><button class="knopf" data-wzimport>Importieren</button></div></details>`;
+};
+async function werkzeugDetail() {
+  const { werkzeug: w } = await mApi("/werkzeuge/" + S.wzName);
+  S.auto = 0;
+  const ags = (S.daten.uebersicht && S.daten.uebersicht.agenten) || [];
+  const wer = (x) => { const m = String(x || "").match(/^agent:(.+)$/); const g = m && ags.find((a) => a.id === m[1]); return g ? "Agent " + g.name : m ? "Agent" : x === "admin" ? "Betreiber" : x; };
+  const versionen = w.versionen.slice().reverse().map((v) => `<div class="pjauf">
+    <div class="pjkopf"><b>Version ${v.v}${v.v === w.aktiv ? ' <span class="chip ok">aktiv</span>' : ""}</b>${v.test.ok ? '<span class="chip ok">Tests bestanden</span>' : '<span class="chip err">Tests nicht bestanden</span>'}</div>
+    <div class="mut klein">von ${esc(wer(v.von))} · ${zeit(v.erstellt)}${v.freigegebenAm ? " · freigegeben von " + esc(wer(v.freigegebenVon)) + " " + zeit(v.freigegebenAm) : ""} · Fingerabdruck <span class="mono">${esc(v.hash.slice(0, 12))}</span></div>
+    <div style="overflow-x:auto"><table class="t klein"><thead><tr><th></th><th>Eingabe</th><th>Erwartet</th><th>Erhalten</th></tr></thead><tbody>${v.test.faelle.map((f) => `<tr><td>${f.ok ? "✓" : "✗"}</td><td class="mono">${esc(JSON.stringify(f.eingabe))}</td><td class="mono">${esc(JSON.stringify(f.erwartet))}</td><td class="mono">${f.fehler && !f.ok && f.erhalten == null ? esc(f.fehler) : esc(JSON.stringify(f.erhalten))}</td></tr>`).join("")}</tbody></table></div>
+    <details><summary class="klein" style="cursor:pointer">Code ansehen</summary><pre class="code" style="white-space:pre-wrap;word-break:break-word">${esc(v.code)}</pre></details>
+    <div class="zeile" style="flex-wrap:wrap">${v.test.ok && v.v !== w.aktiv ? `<button class="knopf pri klein" data-wzfrei="${esc(w.name)}" data-v="${v.v}">${v.freigegebenAm ? "Zurück auf diese Version" : "Freigeben"}</button>` : ""}<button class="knopf klein" data-wztest="${esc(w.name)}" data-v="${v.v}">Erneut testen</button></div></div>`).join("");
+  return kopf("Werkzeug · " + esc(w.werkzeug), esc(w.beschreibung || w.titel), `<button class="knopf" data-zurueck>← Zurück</button>${w.aktiv ? `<button class="knopf gefahr" data-wzaus="${esc(w.name)}">Deaktivieren</button>` : ""}<button class="knopf" data-wzexport="${esc(w.name)}">Exportieren</button><button class="knopf gefahr" data-wzweg="${esc(w.name)}">Löschen</button>`) +
+  `<div class="raster r4" style="margin-bottom:14px"><div class="karte kpi"><div class="lbl">Status</div><div style="margin-top:6px">${statusChip(w.status)}</div></div>
+    <div class="karte kpi"><div class="lbl">Aktive Version</div><div class="wert">${w.aktiv ? "v" + w.aktiv : "–"}</div></div>
+    <div class="karte kpi"><div class="lbl">Versionen</div><div class="wert">${w.versionen.length}</div></div>
+    <div class="karte kpi"><div class="lbl">Eingabe</div><div class="unter mono" style="margin-top:8px;overflow-wrap:anywhere">${esc(w.args)}</div></div></div>
+  ${!w.aktiv && w.status === "getestet" ? `<div class="hinweis" style="margin-bottom:14px">Dieses Werkzeug wartet auf deine Freigabe. Schau dir die Tests und den Code an, dann tippe bei der neuesten Version auf „Freigeben“.</div>` : ""}
+  <div class="karte"><h3>Versionen</h3><div class="pjaufgaben">${versionen}</div></div>`;
 }
 
 /* ---------- Projekte: grosser Auftrag -> Team ---------- */
@@ -679,7 +721,7 @@ function binde() {
       if (t.id === "abmelden") { ev.preventDefault(); try { localStorage.removeItem("nx:zentrale:token"); } catch (e) {} location.reload(); return; }
       if (t.id === "notausAn") { if (confirm("NOTAUS: Alle Agenten aller Kunden sofort stoppen und neue Aufträge sperren?")) { await api("/notaus", { an: true }); await laden(); zeichne(); } return; }
       if (t.id === "notausAus") { await api("/notaus", { an: false }); await laden(); zeichne(); return; }
-      if (d.seite) return geh(d.seite, { laufId: "", agentId: "", projektId: "", tab: "" });
+      if (d.seite) return geh(d.seite, { laufId: "", agentId: "", projektId: "", wzName: "", tab: "" });
       if (d.lauf) return geh("auftraege", { laufId: d.lauf });
       if (d.agent) return geh("agenten", { agentId: d.agent, tab: "" });
       if (d.tidwahl) { S.tid = d.tidwahl; merkeUi(); await laden(); return geh("uebersicht"); }
@@ -698,7 +740,23 @@ function binde() {
         return zeichne();
       }
       if ("neuauftrag" in d) return neuerAuftrag(d.neuauftrag);
-      if ("zurueck" in d) { ENTWURF = null; return geh(S.seite, { laufId: "", agentId: "", projektId: "" }); }
+      if ("zurueck" in d) { ENTWURF = null; return geh(S.seite, { laufId: "", agentId: "", projektId: "", wzName: "" }); }
+      if (d.wz) return geh("werkzeuge", { wzName: d.wz });
+      if (d.wzfrei) { if (!confirm("Version " + d.v + " von x_" + d.wzfrei + " freigeben? Danach können Agenten mit dem passenden Recht sie nutzen.")) return; await mApi("/werkzeuge/" + d.wzfrei + "/freigeben", { version: +d.v }); toast("Freigegeben"); return zeichne(); }
+      if (d.wztest) { t.disabled = true; t.textContent = "Teste …"; await mApi("/werkzeuge/" + d.wztest + "/testen", { version: +d.v }); return zeichne(); }
+      if (d.wzaus) { await mApi("/werkzeuge/" + d.wzaus + "/deaktivieren", {}); toast("Deaktiviert"); return zeichne(); }
+      if (d.wzweg) { if (!confirm("Werkzeug x_" + d.wzweg + " mit allen Versionen löschen?")) return; await mApi("/werkzeuge/" + d.wzweg + "/loeschen", {}); return geh("werkzeuge", { wzName: "" }); }
+      if (d.wzexport) { const j = await mApi("/werkzeuge/" + d.wzexport + "/export"); const b = new Blob([JSON.stringify(j, null, 1)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "werkzeug-" + d.wzexport + ".json"; a.click(); return; }
+      if ("wzneu" in d) {
+        let tests; try { tests = JSON.parse($("#wzTests").value || "[]"); } catch (e) { return toast("Tests sind kein gültiges JSON"); }
+        t.disabled = true;
+        try { const r = await mApi("/werkzeuge", { name: $("#wzName").value.trim(), titel: $("#wzTitel").value.trim(), beschreibung: $("#wzBeschr").value.trim(), args: $("#wzArgs").value.trim(), code: $("#wzCode").value, tests });
+          toast(r.werkzeug.status === "getestet" ? "Gespeichert, alle Tests bestanden" : "Gespeichert, Tests nicht bestanden"); return geh("werkzeuge", { wzName: r.werkzeug.name }); } finally { t.disabled = false; }
+      }
+      if ("wzimport" in d) {
+        let j; try { j = JSON.parse($("#wzImport").value); } catch (e) { return toast("Kein gültiges JSON"); }
+        const r = await mApi("/werkzeuge/import", j); toast("Importiert als Entwurf, bitte prüfen und freigeben"); return geh("werkzeuge", { wzName: r.werkzeug.name });
+      }
       if (d.pj) return geh("projekte", { projektId: d.pj });
       if ("pjstart" in d) {
         const ziel = $("#pjZiel").value.trim(); if (ziel.length < 10) return toast("Beschreibe den Auftrag in mindestens einem Satz");

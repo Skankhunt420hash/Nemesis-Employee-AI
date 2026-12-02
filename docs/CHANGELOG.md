@@ -2,6 +2,14 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 03.12.2026: Werkzeug-Fabrik (Phase 6: Skill Factory + Registry)
+- **Neu:** `app/agenten/werkzeugfabrik.js`. Eigene Werkzeuge pro Mandant = JavaScript-Funktion (eingabe → ergebnis) mit Tests. Ablauf: Entwurf/Version → automatische Tests → **Freigabe nur durch einen Menschen** (mit Code-Fingerabdruck im Audit) → nutzbar als `x_<name>`. Versionen, „Zurück auf Version“, Deaktivieren, Löschen, Export/Import (Import = neuer Entwurf, neu getestet, nicht aktiv).
+- **Agent-Werkzeug `werkzeug_bauen`:** Agent baut und testet, bekommt die echten Testergebnisse zurück und korrigiert; kann nicht freigeben und sich keine Rechte geben. Handy-Meldung, wenn ein Werkzeug auf Freigabe wartet. Entwickler-Vorlage hat `werkzeug_bauen`.
+- **Isolation:** Code läuft nie im Server-Prozess: Kindprozess mit Node-Permission-Model (kein Dateisystem, keine Prozesse/Worker), leerer vm-Kontext (kein require/process/fetch/Timer, keine Code-Erzeugung aus Strings), 64 MB, 5 s, Ein-/Ausgabe nur JSON. Geprüft: Funktions-Konstruktor, require, eval, Endlosschleife, Speicherfresser.
+- **Zentrale:** Seite „Werkzeuge“ (Liste, Versionen mit Testfällen und Code, Freigeben, Deaktivieren, Export/Import, selbst anlegen); Avatar Studio zeigt freigegebene eigene Werkzeuge unter „Werkzeuge & Rechte“. Am iPhone durchgeklickt.
+- **Tests:** `werkzeugfabrik.test.js` (3): Abnahmekriterium Phase 6 Ende-zu-Ende; Registry; HTTP inkl. Mandanten-Trennung. Zwei absichtlich eingebaute Fehler (Agent darf freigeben; ungeprüfte Version nutzbar) werden erkannt.
+- **Grenze:** Eigene Werkzeuge haben kein Internet und keine Dateien (bewusst). Netz-Werkzeuge folgen nur mit eigener Freigabestufe.
+
 ## 03.12.2026: Agenten-Generator
 - **Neu:** `app/agenten/generator.js` + `engine.agentEntwerfen()`, API `POST /m/<tid>/agenten/entwurf`. Aus einer Beschreibung („Coding-Agent wie Cursor“) entwirft das Modell Rolle, Fachgebiet, Persönlichkeit, Arbeitsanweisungen, Werkzeuge mit Rechten und Autonomie.
 - Grenzen im Code: nur vorhandene Werkzeuge (ohne nicht verbundene Dienste), „extern“/„destruktiv“ höchstens „Nur mit Bestätigung“, Autonomie höchstens 2. Ungültige Entwürfe werden einmal korrigiert. Der Entwurf wird **nicht** gespeichert; der Mensch prüft im Avatar Studio und speichert selbst. Audit-Eintrag `agent.entworfen`.

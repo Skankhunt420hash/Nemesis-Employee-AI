@@ -163,6 +163,18 @@ function createHttp(engine, opt) {
       }
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/stopp$/)) && POST) return sende(res, 200, engine.stoppe(tid, x[1], A)), true;
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/freigabe$/)) && POST) return sende(res, 200, { lauf: engine.freigabeEntscheiden(tid, x[1], await lies(req), A) }), true;
+      // Werkzeug-Fabrik: eigene Werkzeuge (Freigabe nur hier, durch Menschen)
+      if (q === "/werkzeuge" && !POST) return sende(res, 200, { werkzeuge: engine.werkzeugeEigen(tid), isolation: engine._fabrik.ISOLATION }), true;
+      if (q === "/werkzeuge" && POST) return sende(res, 200, { werkzeug: await engine._fabrik.entwurf(tid, await lies(req, 512 * 1024), A) }), true;
+      if (q === "/werkzeuge/import" && POST) return sende(res, 200, { werkzeug: await engine._fabrik.importieren(tid, await lies(req, 512 * 1024), A) }), true;
+      if ((x = q.match(/^\/werkzeuge\/([a-z][a-z0-9_]{2,30})$/)) && !POST) return sende(res, 200, { werkzeug: engine._fabrik.holen(tid, x[1]) }), true;
+      if ((x = q.match(/^\/werkzeuge\/([a-z][a-z0-9_]{2,30})\/export$/)) && !POST) return sende(res, 200, engine._fabrik.exportieren(tid, x[1])), true;
+      if ((x = q.match(/^\/werkzeuge\/([a-z][a-z0-9_]{2,30})\/(testen|freigeben|deaktivieren|loeschen)$/)) && POST) {
+        const b = await lies(req);
+        const r = x[2] === "testen" ? await engine._fabrik.nachtesten(tid, x[1], b.version, A) : x[2] === "freigeben" ? engine._fabrik.freigeben(tid, x[1], b.version, A)
+          : x[2] === "deaktivieren" ? engine._fabrik.deaktivieren(tid, x[1], A) : engine._fabrik.loeschen(tid, x[1], A);
+        return sende(res, 200, { werkzeug: r }), true;
+      }
       // Projekte: grosser Auftrag -> Plan -> Freigabe -> Team -> Gesamtergebnis
       if (q === "/projekte" && !POST) return sende(res, 200, { projekte: engine.projekteListe(tid) }), true;
       if (q === "/projekte" && POST) return sende(res, 200, { projekt: engine.projektNeu(tid, await lies(req), A) }), true;

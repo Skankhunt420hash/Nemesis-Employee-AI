@@ -298,6 +298,7 @@ function smtpSenden(cfg, mail) {
 const { tresor } = require("./tresor.js");
 const { createProjekte } = require("./projekte.js");
 const GEN = require("./generator.js");
+const { createFabrik } = require("./werkzeugfabrik.js");
 
 /* ---------------------------------------------------------------------
    Werkzeuge. art: lesen | schreiben | ausfuehren | destruktiv | extern
@@ -416,6 +417,15 @@ werkzeug("dokument_erstellen", { art: "schreiben", kategorie: "Office", text: "E
 werkzeug("aktivitaet_auswerten", { art: "lesen", kategorie: "Office", text: "Liefert Kennzahlen fuer einen Aktivitaetsbericht (Mails, Entwuerfe, Aufgaben, Laeufe).", args: '{"tage":7}',
   run: (c, a) => c.engine.aktivitaet(c.mandant.id, Number(a.tage) || 7) });
 
+werkzeug("werkzeug_bauen", { art: "schreiben", kategorie: "Werkzeug-Fabrik", timeoutMs: 180000,
+  text: "Baut ein neues eigenes Werkzeug (JavaScript-Funktion eingabe -> ergebnis, ohne Dateien/Netz) und testet es sofort. Es wird erst nutzbar, wenn ein Mensch es freigibt. Bei roten Tests: korrigieren und erneut aufrufen (neue Version).",
+  args: '{"name":"preis_mwst","titel":"Preis mit MWST","beschreibung":"Rechnet Netto in Brutto","args":"{\\"netto\\":100,\\"satz\\":8.1}","code":"module.exports = function (e) { return { brutto: Math.round(e.netto * (1 + e.satz / 100) * 100) / 100 }; }","tests":[{"eingabe":{"netto":100,"satz":8.1},"erwartet":{"brutto":108.1}}]}',
+  run: async (c, a) => {
+    const w = await c.engine._fabrik.entwurf(c.mandant.id, a, "agent:" + c.agent.id);
+    const v = w.versionen[w.versionen.length - 1];
+    return { werkzeug: w.werkzeug, version: v.v, testsBestanden: v.test.ok, faelle: v.test.faelle.map((f) => ({ ok: f.ok, eingabe: f.eingabe, erwartet: f.erwartet, erhalten: f.erhalten, fehler: f.fehler })),
+      hinweis: v.test.ok ? "Alle Tests bestanden. Das Werkzeug wartet auf die Freigabe durch einen Menschen (Zentrale > Werkzeuge) und ist bis dahin nicht nutzbar." : "Tests nicht bestanden: Code korrigieren und erneut werkzeug_bauen aufrufen." };
+  } });
 werkzeug("delegieren", { art: "ausfuehren", kategorie: "Team", timeoutMs: 6 * 3600000, text: "Gibt eine Teilaufgabe an einen Team-Agenten. Er arbeitet mit hoechstens deinen Rechten und liefert ein Ergebnis.", args: '{"agent":"Name oder ID","auftrag":"..."}',
   run: async (c, a) => await c.engine._delegieren(c, a) });
 
@@ -486,7 +496,7 @@ const VORLAGEN = {
     avatar: { form: "eckig", farbe: "#FFD23F", akzent: "#22E0FF", frisur: 1, accessoire: "brille" }, autonomie: 2,
     werkzeuge: { dateien_liste: "autonom", datei_lesen: "autonom", datei_schreiben: "autonom", datei_ersetzen: "autonom", datei_loeschen: "begrenzt",
       befehl: "autonom", pakete_installieren: "autonom", tests_ausfuehren: "autonom", build_ausfuehren: "autonom", version_speichern: "autonom",
-      vorschau_bereitstellen: "autonom", web_lesen: "lesen", wissen_suchen: "autonom", gedaechtnis_merken: "autonom" },
+      vorschau_bereitstellen: "autonom", web_lesen: "lesen", wissen_suchen: "autonom", gedaechtnis_merken: "autonom", werkzeug_bauen: "autonom" },
   },
   researcher: {
     name: "Mira", rolle: "Researcherin", fachgebiet: "Recherche, Markt, Fakten pruefen",
@@ -680,7 +690,7 @@ function createEngine(opt) {
     if (b.limits) for (const k of ["maxSchritte", "maxLlm", "maxWerkzeuge"]) if (isFinite(+b.limits[k])) a.limits[k] = Math.max(1, Math.min(2000, +b.limits[k]));
     // Rechte: nur hier (menschliche API), nie durch ein Werkzeug
     const wz = Object.assign({}, a.werkzeuge || {}, b.werkzeuge || {});
-    a.werkzeuge = {}; for (const [k, v] of Object.entries(wz)) if (werkzeuge[k]) a.werkzeuge[k] = modusOk(v);
+    a.werkzeuge = {}; for (const [k, v] of Object.entries(wz)) if (werkzeuge[k] || /^x_[a-z][a-z0-9_]{2,30}$/.test(k)) a.werkzeuge[k] = modusOk(v);
     a.autonomie = Math.max(0, Math.min(3, b.autonomie != null ? Number(b.autonomie) || 0 : a.autonomie || 0));
     a.team = (Array.isArray(b.team) ? b.team : a.team || []).slice(0, 12).map(String);
     a.statistik = a.statistik || { laeufe: 0, erfolgreich: 0, werkzeuge: 0 };
@@ -867,8 +877,8 @@ function createEngine(opt) {
   }
 
   function systemPrompt(a, l, m) {
-    const erlaubt = Object.entries(l.rechte).filter(([k, v]) => v !== "aus" && werkzeuge[k]);
-    const liste = erlaubt.map(([k, v]) => "- " + k + " [" + MODUS_TEXT[v] + "]: " + werkzeuge[k].text + " Args: " + werkzeuge[k].args).join("\n");
+    const erlaubt = Object.entries(l.rechte).map(([k, v]) => [k, v, werkzeugDef(l.mandant, k)]).filter(([, v, w]) => v !== "aus" && w);
+    const liste = erlaubt.map(([k, v, w]) => "- " + k + " [" + MODUS_TEXT[v] + "]: " + w.text + " Args: " + w.args).join("\n");
     const p = a.persoenlichkeit || {};
     return [
       "Du bist " + a.name + ", " + a.rolle + (a.fachgebiet ? " (Fachgebiet: " + a.fachgebiet + ")" : "") + " bei " + m.name + ".",
@@ -1020,7 +1030,7 @@ function createEngine(opt) {
 
   async function werkzeugAufruf(l, z, ordner, a, name, args, antwort, freigegeben) {
     const tid = l.mandant;
-    const wz = werkzeuge[name];
+    const wz = werkzeugDef(tid, name);
     const eintrag = { antwort: kurz(antwort, 3000), werkzeug: name, args, ok: false, beobachtung: "", kurz: "" };
     const ablehnen = (grund) => {
       eintrag.beobachtung = "ABGELEHNT: " + grund; eintrag.kurz = grund; l.verlauf.push(eintrag);
@@ -1275,6 +1285,10 @@ function createEngine(opt) {
     return f;
   }
 
+  /* ---------- Werkzeug-Fabrik: eigene Werkzeuge pro Mandant (werkzeugfabrik.js) ---------- */
+  const fabrik = createFabrik({ datei, liesJson, schreibJson, audit, melde, eingebaut: new Set(Object.keys(werkzeuge)) });
+  function werkzeugDef(tid, name) { return werkzeuge[name] || fabrik.alsWerkzeug(tid, name); }
+
   /* ---------- Agenten-Generator: Beschreibung -> Entwurf (wird nicht gespeichert) ---------- */
   async function agentEntwerfen(tid, b, akteur) {
     const m = mandantLaden(tid), v = verbrauch(m);
@@ -1311,6 +1325,8 @@ function createEngine(opt) {
     geheimSetzen, geheimNamen, _geheim: geheim,
     // Agenten
     agentenLaden, agentHolen, agentSpeichern, agentLoeschen, agentEntwerfen,
+    // Werkzeug-Fabrik
+    _fabrik: fabrik, werkzeugeEigen: fabrik.liste,
     // Laeufe
     laufStarten, laufLaden, laeufeListe, stoppe, stoppeAlle, notaus, freigabenListe, freigabeEntscheiden, wiederaufnehmen, get aktive() { return [...aktive.keys()]; },
     get notausAn() { return !!GLOBAL.notaus; },
