@@ -297,6 +297,7 @@ function smtpSenden(cfg, mail) {
 
 const { tresor } = require("./tresor.js");
 const { createProjekte } = require("./projekte.js");
+const GEN = require("./generator.js");
 
 /* ---------------------------------------------------------------------
    Werkzeuge. art: lesen | schreiben | ausfuehren | destruktiv | extern
@@ -1274,6 +1275,32 @@ function createEngine(opt) {
     return f;
   }
 
+  /* ---------- Agenten-Generator: Beschreibung -> Entwurf (wird nicht gespeichert) ---------- */
+  async function agentEntwerfen(tid, b, akteur) {
+    const m = mandantLaden(tid), v = verbrauch(m);
+    const beschreibung = String((b && b.beschreibung) || "").trim();
+    if (beschreibung.length < 10) throw Object.assign(new Error("Beschreibe den Agenten in mindestens einem Satz"), { code: 400 });
+    if (v.llm >= m.limits.llmProTag) throw Object.assign(new Error("Tageslimit KI-Aufrufe erreicht (" + m.limits.llmProTag + ")"), { code: 429 });
+    if (!llmFn) throw Object.assign(new Error("Kein Modell angebunden"), { code: 503 });
+    // Nur Werkzeuge, die ohne Zusatzdienst laufen (OpenClaw-Werkzeuge erst, wenn ein Gateway verbunden ist)
+    const katalog = Object.values(werkzeuge).filter((w) => !w.braucht).map((w) => ({ name: w.name, art: w.art, kategorie: w.kategorie, text: w.text }));
+    const system = GEN.prompt(katalog);
+    let fehler = "";
+    for (let versuch = 0; versuch < 2; versuch++) {
+      let r;
+      try { r = await llmFn({ system, messages: [{ role: "user", content: "BESCHREIBUNG:\n" + kurz(beschreibung, 3000) + (fehler ? "\n\nDein letzter Entwurf war ungueltig: " + fehler : "") }], max_tokens: 2500, modell: "auto", mandant: tid }); }
+      catch (e) { if (e && e.code === "KONTINGENT") throw Object.assign(new Error("Gratis-Kontingent gerade erschoepft. Bitte spaeter nochmal versuchen."), { code: 429 }); throw e; }
+      const text = String((r && r.text) || "");
+      zaehle(tid, "llm", r && r.tokens || Math.ceil((system.length + text.length) / 4), Number(r && r.kostenChf) || 0);
+      try {
+        const out = GEN.entwurfPruefen(GEN.jsonAus(text), katalog);
+        audit(tid, akteur, "agent.entworfen", { name: out.entwurf.name, werkzeuge: out.entwurf.werkzeuge, autonomie: out.entwurf.autonomie, hinweise: out.hinweise });
+        return out;
+      } catch (e) { fehler = e.message; }
+    }
+    throw Object.assign(new Error("Kein brauchbarer Entwurf: " + fehler), { code: 502 });
+  }
+
   /* ---------- Projekte: grosser Auftrag -> Team (projekte.js) ---------- */
   const projekte = createProjekte({ datei, liesJson, schreibJson, agentenLaden, laufStarten, laufLaden, stoppe, llmFn, audit, mandantLaden, mandanten, zaehle, verbrauch, melde, jetzt });
 
@@ -1283,7 +1310,7 @@ function createEngine(opt) {
     mandanten, mandantNeu, mandantLaden: (t) => mandantOeffentlich(mandantLaden(t)), mandantPerToken, tokenNeu, mandantEinstellungen, mandantLoeschen, smtpSetzen,
     geheimSetzen, geheimNamen, _geheim: geheim,
     // Agenten
-    agentenLaden, agentHolen, agentSpeichern, agentLoeschen,
+    agentenLaden, agentHolen, agentSpeichern, agentLoeschen, agentEntwerfen,
     // Laeufe
     laufStarten, laufLaden, laeufeListe, stoppe, stoppeAlle, notaus, freigabenListe, freigabeEntscheiden, wiederaufnehmen, get aktive() { return [...aktive.keys()]; },
     get notausAn() { return !!GLOBAL.notaus; },

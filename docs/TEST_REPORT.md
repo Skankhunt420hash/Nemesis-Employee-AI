@@ -12,6 +12,7 @@ Kennzeichnung: **E** = gegen einen echten externen Dienst · **P** = echter eige
 ## Ergebnisse pro Datei
 | Datei | Tests | Art | Inhalt |
 |---|---|---|---|
+| `generator.test.js` | 2 | S | Rechte-Grenzen des Generators (unbekannte/nicht verfügbare Werkzeuge weg, extern/destruktiv begrenzt, Autonomie ≤ 2), Korrektur-Runde, nichts gespeichert, Audit, Kontingent → verständlicher Fehler |
 | `projekte.test.js` | 6 | S, P | Plan-Prüfung (unbekannte Mitarbeiter, Vorwärts-/Selbst-Abhängigkeit, >12 Aufgaben); Team-Auftrag: Plan wartet auf Freigabe (nichts startet vorher), a1 und a2 nachweislich parallel, a3 erst danach mit beiden Ergebnissen im Auftrag, gemeinsamer Ordner, Gesamtergebnis, Audit-Kette, Meldungen; ungültiger Plan wird korrigiert; Fehler mit genau einer Wiederholung, Teilergebnis, abhängige Aufgabe nie gestartet; Kontingent-Pause und Fortsetzung; Abbruch stoppt den laufenden Lauf |
 | `worker.test.js` | 7 | E, P, V | Freigabeliste (gleich in NEMESIS und Worker-Programm), Worker-Schlüssel (nur Hash), Relay (nicht verbunden, Zeitlimit, `ohneSchluessel`), Adapter über Relay; **echter NEMESIS-Prozess + echtes Worker-Programm** (von `/worker/programm` geladen): Dateien öffentlich ohne Geheimnisse, Abholen nur mit Schlüssel, Verbinden nur mit Betreiber-Zugang, Test „ok“ inkl. Schutzprüfung, Trennen sperrt sofort; **ECHT: OpenHands 1.64.0 hinter dem Worker** (ohne Schlüssel 401) |
 | `schutz.test.js` | 2 | P | Zugangssperre vorher/nachher: 14 öffentliche Pfade erreichbar, 16 interne gesperrt, Betreiber-Pfad funktioniert |

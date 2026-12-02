@@ -2,6 +2,12 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 03.12.2026: Agenten-Generator
+- **Neu:** `app/agenten/generator.js` + `engine.agentEntwerfen()`, API `POST /m/<tid>/agenten/entwurf`. Aus einer Beschreibung („Coding-Agent wie Cursor“) entwirft das Modell Rolle, Fachgebiet, Persönlichkeit, Arbeitsanweisungen, Werkzeuge mit Rechten und Autonomie.
+- Grenzen im Code: nur vorhandene Werkzeuge (ohne nicht verbundene Dienste), „extern“/„destruktiv“ höchstens „Nur mit Bestätigung“, Autonomie höchstens 2. Ungültige Entwürfe werden einmal korrigiert. Der Entwurf wird **nicht** gespeichert; der Mensch prüft im Avatar Studio und speichert selbst. Audit-Eintrag `agent.entworfen`.
+- Zentrale: Avatar Studio → Neuer Agent → „✨ Agent aus Beschreibung“. Am iPhone geprüft (390 px, keine JS-Fehler).
+- Tests: `generator.test.js` (2), schlägt bei entfernter Rechte-Grenze an (geprüft). Kein Test mit echtem Modell (hier kein Schlüssel).
+
 ## 02.12.2026: Etappe 4 / Phase 5: Projekte (ein Auftrag, ganzes Team)
 - **Neu:** `app/agenten/projekte.js`. Ein grosser Auftrag wird von der Projektleitung in höchstens 12 Aufgaben zerlegt, mit Mitarbeiter und Abhängigkeiten. Der Plan wird geprüft (nur vorhandene Mitarbeiter, Abhängigkeiten nur auf frühere Aufgaben, also keine Kreise; bei Fehlern eine Korrektur durch das Modell).
 - Standard: Der Plan wartet auf Freigabe, Mitarbeiter pro Aufgabe änderbar. Danach laufen unabhängige Aufgaben parallel, abhängige nacheinander, mit den Ergebnissen der Vorgänger im Auftrag. Gemeinsamer Projektordner.

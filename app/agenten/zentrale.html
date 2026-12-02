@@ -310,7 +310,12 @@ async function studio() {
   const tabs = [["identitaet", "Identität"], ["aussehen", "Avatar"], ["rechte", "Werkzeuge & Rechte"], ["wissen", "Wissen & Gedächtnis"], ["team", "Team & Limits"]];
   let body = "";
   if (tab === "identitaet") body = `
-    ${S.agentId === "neu" ? `<label class="f">Vorlage (optional)</label><div class="wahl">${kat.vorlagen.map((v) => `<button data-vorlage="${v}">${esc(v)}</button>`).join("")}</div>` : ""}
+    ${S.agentId === "neu" ? `<div class="karte" style="margin-bottom:14px;border-color:var(--lila)"><h3>✨ Agent aus Beschreibung</h3>
+      <div class="mut klein">Beschreibe, was der Agent können soll. NEMESIS entwirft Rolle, Arbeitsweise, Werkzeuge und Rechte. Du prüfst alles und speicherst selbst.</div>
+      <textarea class="e" id="genText" rows="3" style="margin-top:8px" placeholder="Zum Beispiel: Ein Coding-Agent wie Cursor, der Websites und Web-Apps baut, alles testet und Fehler selbst behebt.">${esc(S.genText || "")}</textarea>
+      <div class="zeile" style="margin-top:8px"><button class="knopf pri" data-genstart>✨ Entwerfen</button></div>
+      ${S.genInfo ? `<div class="hinweis klein" style="margin-top:10px">${esc(S.genInfo.begruendung || "")}${S.genInfo.hinweise.length ? "<br><b>Sicherheitsgrenzen angewendet:</b> " + S.genInfo.hinweise.map(esc).join("; ") : ""}<br>Prüfe die Tabs „Werkzeuge &amp; Rechte“ und „Wissen“, dann „Speichern“.</div>` : ""}</div>
+    <label class="f">Vorlage (optional)</label><div class="wahl">${kat.vorlagen.map((v) => `<button data-vorlage="${v}">${esc(v)}</button>`).join("")}</div>` : ""}
     <div class="raster r2"><div><label class="f">Name</label><input class="e" data-feld="name" value="${esc(E.name)}" maxlength="40" placeholder="z.B. Nora"></div>
     <div><label class="f">Rolle</label><input class="e" data-feld="rolle" value="${esc(E.rolle)}" placeholder="z.B. Office-Assistentin"></div></div>
     <label class="f">Fachgebiet</label><input class="e" data-feld="fachgebiet" value="${esc(E.fachgebiet)}" placeholder="Wofür ist der Agent zuständig?">
@@ -684,7 +689,14 @@ function binde() {
         md.querySelectorAll("[data-mseite]").forEach((b) => b.onclick = () => { md.remove(); geh(b.dataset.mseite, { laufId: "", agentId: "", tab: "" }); });
         return;
       }
-      if ("neuagent" in d) { ENTWURF = null; return geh("agenten", { agentId: "neu", tab: "" }); }
+      if ("neuagent" in d) { ENTWURF = null; S.genInfo = null; S.genText = ""; return geh("agenten", { agentId: "neu", tab: "" }); }
+      if ("genstart" in d) {
+        const text = $("#genText").value.trim(); S.genText = text; if (text.length < 10) return toast("Beschreibe den Agenten in mindestens einem Satz");
+        t.disabled = true; t.textContent = "Entwerfe …";
+        try { const r = await mApi("/agenten/entwurf", { beschreibung: text }); Object.assign(ENTWURF, JSON.parse(JSON.stringify(r.entwurf)), { _id: "neu" }); S.genInfo = { begruendung: r.begruendung, hinweise: r.hinweise || [] }; toast("Entwurf fertig: " + r.entwurf.name); }
+        finally { t.disabled = false; }
+        return zeichne();
+      }
       if ("neuauftrag" in d) return neuerAuftrag(d.neuauftrag);
       if ("zurueck" in d) { ENTWURF = null; return geh(S.seite, { laufId: "", agentId: "", projektId: "" }); }
       if (d.pj) return geh("projekte", { projektId: d.pj });

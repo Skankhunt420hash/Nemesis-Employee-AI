@@ -150,6 +150,7 @@ function createHttp(engine, opt) {
           laeufe: laeufe.slice(0, 30), freigaben: engine.freigabenListe(tid).length, kosten: engine.kosten(tid).heute, limits: engine.mandantLaden(tid).limits, office: engine.aktivitaet(tid, 7) }), true;
       }
       if (q === "/agenten" && !POST) return sende(res, 200, { agenten: engine.agentenLaden(tid) }), true;
+      if (q === "/agenten/entwurf" && POST) return sende(res, 200, await engine.agentEntwerfen(tid, await lies(req), A)), true;
       if (q === "/agenten" && POST) return sende(res, 200, { agent: engine.agentSpeichern(tid, await lies(req, 2 * 1048576), A) }), true;
       if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/loeschen$/)) && POST) return sende(res, 200, engine.agentLoeschen(tid, x[1], A)), true;
       if (q === "/laeufe" && !POST) return sende(res, 200, { laeufe: engine.laeufeListe(tid) }), true;
