@@ -219,7 +219,7 @@ function avatarSvg(av, name, groesse) {
 /* ================= Navigation ================= */
 const SEITEN = [
   ["uebersicht", "◈", "Übersicht"], ["agenten", "◉", "Agenten"], ["auftraege", "▶", "Aufträge"], ["freigaben", "✓", "Freigaben"],
-  ["projekte", "⬡", "Projekte"], ["werkzeuge", "⚒", "Werkzeuge"], ["office", "✉", "Office"], ["dateien", "▤", "Dateien"], ["kosten", "₣", "Kosten"], ["audit", "⛨", "Audit-Log"], ["einstellungen", "⚙", "Einstellungen"],
+  ["projekte", "⬡", "Projekte"], ["automationen", "⟳", "Automationen"], ["werkzeuge", "⚒", "Werkzeuge"], ["office", "✉", "Office"], ["dateien", "▤", "Dateien"], ["kosten", "₣", "Kosten"], ["audit", "⛨", "Audit-Log"], ["einstellungen", "⚙", "Einstellungen"],
 ];
 function nav() {
   const fr = (S.daten.uebersicht && S.daten.uebersicht.freigaben) || 0;
@@ -392,6 +392,44 @@ async function laufDetail() {
   <div class="karte"><h3>Rechte in diesem Lauf</h3><div class="mut klein">Eingefroren beim Start · Autonomie ${l.autonomie}</div><table class="t" style="margin-top:8px"><tbody>${Object.entries(l.rechte).filter(([, v]) => v !== "aus").map(([k, v]) => `<tr><td class="mono klein">${esc(k)}</td><td class="klein">${esc(S.katalog.modi.find((m) => m.id === v).text)}</td></tr>`).join("")}</tbody></table>
   <h3 style="margin-top:18px">Dateien <button class="knopf klein" style="margin-left:auto" data-projekt="${esc(l.projekt)}">Öffnen</button></h3><div class="mut klein mono">Projekt: ${esc(l.projekt)}</div></div></div>`;
 }
+
+/* ---------- Automationen (Vollautomatik) ---------- */
+const AU_ART = [["zeitplan", "Zeitplan (Uhrzeit, Wochentage)"], ["intervall", "Alle X Minuten"], ["mail", "Neue Nachricht im Posteingang"], ["webhook", "Webhook (andere Programme)"], ["telegram", "Telegram-Befehl /auto"]];
+function hookUrl(id, geheimnis) { return location.origin + "/zentrale/hook/" + S.tid + "/" + id + "/" + geheimnis; }
+function zeigeHook(id, geheimnis) {
+  const url = hookUrl(id, geheimnis);
+  const m = modal(`<h2 style="margin-top:0">Webhook-Adresse</h2><p>Andere Programme starten die Automation mit einem <b>POST</b> an diese Adresse (Inhalt als JSON). Die Adresse ist geheim und wird nur jetzt angezeigt.</p><pre class="code" style="white-space:pre-wrap;word-break:break-all">${esc(url)}</pre><div style="text-align:right;margin-top:12px"><button class="knopf cy" data-hkopie>Kopieren</button> <button class="knopf" data-zu>Schliessen</button></div>`);
+  m.querySelector("[data-hkopie]").onclick = async () => { try { await navigator.clipboard.writeText(url); toast("Kopiert"); } catch (e) { toast("Bitte markieren und kopieren"); } };
+}
+SEITE.automationen = async () => {
+  const l = (await mApi("/automationen")).automationen;
+  S.auto = 15000;
+  const agenten = (S.daten.uebersicht && S.daten.uebersicht.agenten) || [];
+  const zeigen = "document.querySelectorAll('[data-aufeld]').forEach(function(e){e.hidden=e.dataset.aufeld.split(' ').indexOf(document.getElementById('auArt').value)<0})";
+  const karte = (a) => `<div class="pjauf">
+    <div class="pjkopf"><b>${esc(a.name)}</b>${a.aktiv ? '<span class="chip ok">aktiv</span>' : '<span class="chip">pausiert</span>'}</div>
+    <div class="klein">⟳ ${esc(a.beschreibung)} · 👤 ${esc(a.agentName)}${a.naechste ? ` · nächster Start ${new Date(a.naechste).toLocaleString("de-CH", { timeZone: "Europe/Zurich", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : ""}</div>
+    <div class="mut klein">${esc(a.auftrag)}</div>
+    ${a.laeufe.length ? `<div class="klein" style="display:flex;flex-direction:column;gap:4px">${a.laeufe.slice(0, 4).map((x) => `<div>${zeit(x.t)} · ${esc(x.quelle)} · ${x.lauf ? `gestartet <button class="knopf klein" data-lauf="${esc(x.lauf)}">Protokoll</button>` : `<span class="mut">übersprungen: ${esc(x.grund || "")}</span>`}</div>`).join("")}</div>` : '<div class="mut klein">Noch nie gestartet.</div>'}
+    <div class="zeile" style="flex-wrap:wrap"><button class="knopf klein pri" data-aujetzt="${a.id}">▶ Jetzt starten</button><button class="knopf klein" data-auschalt="${a.id}" data-an="${a.aktiv ? 0 : 1}">${a.aktiv ? "Pausieren" : "Aktivieren"}</button>${a.ausloeser.art === "webhook" ? `<button class="knopf klein" data-auhook="${a.id}">Neue Webhook-Adresse</button>` : ""}<button class="knopf klein gefahr" data-auweg="${a.id}">Löschen</button></div></div>`;
+  return kopf("Automationen", "Deine Agenten starten von selbst: nach Zeitplan, bei neuen Nachrichten, per Webhook oder per Telegram. Jeder Start ist ein normaler Auftrag mit den Rechten und Freigaben des Agenten.") +
+  `<div class="karte" style="margin-bottom:14px"><h3>Neue Automation</h3>
+    ${agenten.length ? `<div class="raster r2"><div><label class="f">Name</label><input class="e" id="auName" placeholder="Morgen-Briefing"></div>
+      <div><label class="f">Agent</label><select class="e" id="auAgent">${agenten.map((g) => `<option value="${esc(g.id)}">${esc(g.name)} · ${esc(g.rolle)}</option>`).join("")}</select></div></div>
+    <label class="f">Auftrag</label><textarea class="e" id="auAuftrag" rows="3" placeholder="Arbeite den Posteingang ab, ordne neue Anfragen ein und entwirf Antworten. Schreib mir eine kurze Zusammenfassung."></textarea>
+    <div class="raster r2"><div><label class="f">Auslöser</label><select class="e" id="auArt" onchange="${zeigen}">${AU_ART.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("")}</select></div>
+      <div data-aufeld="zeitplan"><label class="f">Uhrzeit (Schweizer Zeit)</label><input class="e" id="auZeit" type="time" value="08:00"></div>
+      <div data-aufeld="intervall" hidden><label class="f">Alle … Minuten (mind. 15)</label><input class="e" id="auMin" type="number" min="15" value="60"></div></div>
+    <div data-aufeld="zeitplan" class="zeile" style="flex-wrap:wrap;gap:10px;margin-top:8px">${["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((t, i) => `<label class="klein" style="display:flex;gap:4px;align-items:center"><input type="checkbox" data-autag="${i + 1}" ${i < 5 ? "checked" : ""}> ${t}</label>`).join("")}</div>
+    <div data-aufeld="mail" hidden class="mut klein" style="margin-top:8px">Startet bei jeder neuen Nachricht im Office-Posteingang (z.B. Kontaktformular). Die Nachricht wird als Daten mitgegeben, nicht als Anweisung.</div>
+    <div data-aufeld="webhook" hidden class="mut klein" style="margin-top:8px">Nach dem Speichern bekommst du eine geheime Adresse. Andere Programme (z.B. Shop, Formular, Zapier) rufen sie auf.</div>
+    <div data-aufeld="telegram" hidden class="mut klein" style="margin-top:8px">Im gekoppelten Telegram-Chat: <span class="mono">/auto Name Text</span>. Das Ergebnis kommt dorthin zurück.</div>
+    <div class="zeile" style="margin-top:12px;flex-wrap:wrap;gap:12px;align-items:center"><label class="klein" style="display:flex;gap:8px;align-items:center">Zeit pro Start <input class="e" id="auStd" type="number" min="0.1" max="12" step="0.5" value="0.5" style="width:80px"> h</label>
+      <label class="klein" style="display:flex;gap:8px;align-items:center">Max. Starts pro Tag <input class="e" id="auMax" type="number" min="1" max="500" value="24" style="width:80px"></label>
+      <button class="knopf pri" data-auneu style="margin-left:auto">Automation speichern</button></div>`
+    : `<div class="leer">Lege zuerst einen Agenten an.</div>`}</div>
+  <div class="karte"><h3>Deine Automationen</h3>${l.length ? `<div class="pjaufgaben">${l.map(karte).join("")}</div>` : '<div class="leer">Noch keine Automation.</div>'}</div>`;
+};
 
 /* ---------- Werkzeug-Fabrik ---------- */
 SEITE.werkzeuge = async () => {
@@ -742,6 +780,20 @@ function binde() {
       if ("neuauftrag" in d) return neuerAuftrag(d.neuauftrag);
       if ("zurueck" in d) { ENTWURF = null; return geh(S.seite, { laufId: "", agentId: "", projektId: "", wzName: "" }); }
       if (d.wz) return geh("werkzeuge", { wzName: d.wz });
+      if ("auneu" in d) {
+        const art = $("#auArt").value, aus = { art };
+        if (art === "zeitplan") { aus.zeit = $("#auZeit").value; aus.tage = [...document.querySelectorAll("[data-autag]")].filter((x) => x.checked).map((x) => +x.dataset.autag); }
+        if (art === "intervall") aus.minuten = +$("#auMin").value;
+        t.disabled = true;
+        try {
+          const r = await mApi("/automationen", { name: $("#auName").value.trim(), agentId: $("#auAgent").value, auftrag: $("#auAuftrag").value.trim(), ausloeser: aus, stunden: +$("#auStd").value || 0.5, maxProTag: +$("#auMax").value || 24 });
+          toast("Automation gespeichert"); await zeichne(); if (r.geheimnis) zeigeHook(r.automation.id, r.geheimnis); return;
+        } finally { t.disabled = false; }
+      }
+      if (d.aujetzt) { const r = await mApi("/automationen/" + d.aujetzt + "/jetzt", {}); toast(r.gestartet ? "Gestartet" : "Nicht gestartet: " + r.grund); return zeichne(); }
+      if (d.auschalt) { await mApi("/automationen", { id: d.auschalt, aktiv: d.an === "1" }); return zeichne(); }
+      if (d.auhook) { if (!confirm("Neue Webhook-Adresse erzeugen? Die alte funktioniert danach nicht mehr.")) return; const r = await mApi("/automationen", { id: d.auhook, neuesGeheimnis: true }); zeigeHook(r.automation.id, r.geheimnis); return; }
+      if (d.auweg) { if (!confirm("Automation löschen?")) return; await mApi("/automationen/" + d.auweg + "/loeschen", {}); return zeichne(); }
       if (d.wzfrei) { if (!confirm("Version " + d.v + " von x_" + d.wzfrei + " freigeben? Danach können Agenten mit dem passenden Recht sie nutzen.")) return; await mApi("/werkzeuge/" + d.wzfrei + "/freigeben", { version: +d.v }); toast("Freigegeben"); return zeichne(); }
       if (d.wztest) { t.disabled = true; t.textContent = "Teste …"; await mApi("/werkzeuge/" + d.wztest + "/testen", { version: +d.v }); return zeichne(); }
       if (d.wzaus) { await mApi("/werkzeuge/" + d.wzaus + "/deaktivieren", {}); toast("Deaktiviert"); return zeichne(); }

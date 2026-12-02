@@ -299,6 +299,7 @@ const { tresor } = require("./tresor.js");
 const { createProjekte } = require("./projekte.js");
 const GEN = require("./generator.js");
 const { createFabrik } = require("./werkzeugfabrik.js");
+const { createAutomationen } = require("./automationen.js");
 
 /* ---------------------------------------------------------------------
    Werkzeuge. art: lesen | schreiben | ausfuehren | destruktiv | extern
@@ -738,6 +739,7 @@ function createEngine(opt) {
     const m = { id: neueId("m"), von: kurz(von, 120), an: kurz(b.an || "", 120), name: kurz(b.name || "", 80), betreff: kurz(b.betreff || "Anfrage", 200), text: kurz(text, 20000), datum: iso(), status: "neu", quelle: kurz(b.quelle || "formular", 20) };
     _officeAendern(tid, (o) => o.posteingang.push(m));
     audit(tid, akteur, "office.eingang", { id: m.id, von: m.von, quelle: m.quelle });
+    try { automationen.ereignis(tid, "mail", { id: m.id, von: m.von, name: m.name, betreff: m.betreff, text: kurz(m.text, 3000), quelle: m.quelle }); } catch (e) { console.warn("[automationen] " + e.message); }
     return { id: m.id };
   }
   async function _entwurfSenden(tid, entwurfId, akteur, aenderungen) {
@@ -802,7 +804,7 @@ function createEngine(opt) {
     const l = {
       id, mandant: tid, agentId: a.id, agentName: a.name, ziel: kurz(ziel, 4000), stunden, projekt, erstellt: iso(), start: null, deadline: null, ende: null,
       status: "wartet", phase: "planung", plan: [], analyse: "", log: [], verlauf: [], ergebnis: "", fehler: "",
-      zaehler: { schritte: 0, werkzeuge: 0, llm: 0, tokens: 0, fehlerInFolge: 0, korrekturen: 0 }, fremdGelesen: false, freigabe: null, freigaben: [],
+      zaehler: { schritte: 0, werkzeuge: 0, llm: 0, tokens: 0, fehlerInFolge: 0, korrekturen: 0 }, fremdGelesen: !!b.fremd, freigabe: null, freigaben: [],
       // Rechte werden beim Start eingefroren. Delegation: Schnittmenge mit dem Auftraggeber.
       rechte: eltern ? schnitt(eltern.rechte, a.werkzeuge) : Object.assign({}, a.werkzeuge),
       autonomie: eltern ? Math.min(eltern.autonomie, a.autonomie) : a.autonomie,
@@ -1289,6 +1291,9 @@ function createEngine(opt) {
   const fabrik = createFabrik({ datei, liesJson, schreibJson, audit, melde, eingebaut: new Set(Object.keys(werkzeuge)) });
   function werkzeugDef(tid, name) { return werkzeuge[name] || fabrik.alsWerkzeug(tid, name); }
 
+  /* ---------- Automationen: Agenten starten selbst (automationen.js) ---------- */
+  const automationen = createAutomationen({ datei, liesJson, schreibJson, mandanten, mandantLaden, agentHolen, laufStarten, laufLaden, audit, melde, notaus: () => !!GLOBAL.notaus, jetzt, tickMs: opt.automationTickMs });
+
   /* ---------- Agenten-Generator: Beschreibung -> Entwurf (wird nicht gespeichert) ---------- */
   async function agentEntwerfen(tid, b, akteur) {
     const m = mandantLaden(tid), v = verbrauch(m);
@@ -1327,6 +1332,9 @@ function createEngine(opt) {
     agentenLaden, agentHolen, agentSpeichern, agentLoeschen, agentEntwerfen,
     // Werkzeug-Fabrik
     _fabrik: fabrik, werkzeugeEigen: fabrik.liste,
+    // Automationen
+    _automationen: automationen, automationenListe: automationen.liste, automationSetzen: automationen.setzen, automationLoeschen: automationen.loeschen,
+    automationJetzt: (tid, id) => automationen.ausloesen(tid, id, "manuell", null),
     // Laeufe
     laufStarten, laufLaden, laeufeListe, stoppe, stoppeAlle, notaus, freigabenListe, freigabeEntscheiden, wiederaufnehmen, get aktive() { return [...aktive.keys()]; },
     get notausAn() { return !!GLOBAL.notaus; },

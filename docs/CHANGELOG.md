@@ -2,6 +2,12 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 03.12.2026: Vollautomatik (Automationen)
+- **Neu:** `app/agenten/automationen.js`. Agenten starten Aufträge selbst: Zeitplan (Uhrzeit + Wochentage, Europe/Zurich inkl. Sommer-/Winterzeit; Uhrzeit in der Umstellungslücke → eine Stunde später), Intervall (ab 15 Min), neue Nachricht im Office-Posteingang, Webhook (geheime Adresse, nur Hash gespeichert, 30/Std, nur POST), Telegram-Befehl `/auto Name Text` im gekoppelten Betreiber-Chat (Ergebnis kommt dorthin zurück).
+- Jeder Start ist ein normaler Lauf mit Rechten/Freigaben des Agenten. Daten von aussen gehen nur als markierte DATEN in den Auftrag, der Lauf startet mit Fremdinhalt-Markierung (Prompt-Injection-Sperre). Kein Überlappen, Tageslimit pro Automation, Pause, Notaus, Audit für Start/Übersprungen/Änderung.
+- **Zentrale:** Seite „Automationen“ (anlegen, jetzt starten, pausieren, Webhook-Adresse neu erzeugen, letzte Starts mit Protokoll-Link). Am iPhone geprüft.
+- **Tests:** `automationen.test.js` (5), dreimal hintereinander stabil; erkennt absichtlich entfernte Fremdinhalt-Markierung.
+
 ## 03.12.2026: Werkzeug-Fabrik (Phase 6: Skill Factory + Registry)
 - **Neu:** `app/agenten/werkzeugfabrik.js`. Eigene Werkzeuge pro Mandant = JavaScript-Funktion (eingabe → ergebnis) mit Tests. Ablauf: Entwurf/Version → automatische Tests → **Freigabe nur durch einen Menschen** (mit Code-Fingerabdruck im Audit) → nutzbar als `x_<name>`. Versionen, „Zurück auf Version“, Deaktivieren, Löschen, Export/Import (Import = neuer Entwurf, neu getestet, nicht aktiv).
 - **Agent-Werkzeug `werkzeug_bauen`:** Agent baut und testet, bekommt die echten Testergebnisse zurück und korrigiert; kann nicht freigeben und sich keine Rechte geben. Handy-Meldung, wenn ein Werkzeug auf Freigabe wartet. Entwickler-Vorlage hat `werkzeug_bauen`.

@@ -41,6 +41,18 @@ function createHttp(engine, opt) {
   const darf = (w, tid) => w && (w.rolle === "admin" || (w.rolle === "mandant" && w.tid === tid));
 
   async function oeffentlich(req, res, p) {
+    // Webhook fuer Automationen: geheime Adresse, nur POST, Daten werden als Fremdinhalt an den Agenten gegeben
+    const hk = p.match(/^\/zentrale\/hook\/([a-z0-9][a-z0-9-]{2,40})\/(au[0-9a-f]{12})\/([A-Za-z0-9_-]{20,64})$/);
+    if (hk) {
+      if (req.method !== "POST") { sende(res, 405, { error: "POST erwartet" }); return true; }
+      const ip = String(req.headers["x-real-ip"] || (req.socket && req.socket.remoteAddress) || "");
+      if (zuViel("hook:" + ip, 60, 3600000)) { sende(res, 429, { error: "Zu viele Anfragen" }); return true; }
+      let daten; try { daten = await lies(req, 64 * 1024); } catch (e) { sende(res, e.code === 413 ? 413 : 400, { error: e.message }); return true; }
+      const r = engine._automationen.webhook(hk[1], hk[2], hk[3], daten);
+      if (r.status !== 200) { sende(res, r.status, { error: r.status === 429 ? "Zu viele Aufrufe" : "Unbekannt" }); return true; }
+      sende(res, 200, { ok: true, gestartet: r.ergebnis.gestartet, grund: r.ergebnis.grund || undefined });
+      return true;
+    }
     const m = p.match(/^\/zentrale\/oeffentlich\/([a-z0-9][a-z0-9-]{2,40})\/anfrage$/);
     if (!m) return false;
     if (req.method === "OPTIONS") { res.writeHead(204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type" }); res.end(); return true; }
@@ -163,6 +175,11 @@ function createHttp(engine, opt) {
       }
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/stopp$/)) && POST) return sende(res, 200, engine.stoppe(tid, x[1], A)), true;
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/freigabe$/)) && POST) return sende(res, 200, { lauf: engine.freigabeEntscheiden(tid, x[1], await lies(req), A) }), true;
+      // Automationen (Vollautomatik)
+      if (q === "/automationen" && !POST) return sende(res, 200, { automationen: engine.automationenListe(tid) }), true;
+      if (q === "/automationen" && POST) return sende(res, 200, engine.automationSetzen(tid, await lies(req), A)), true;
+      if ((x = q.match(/^\/automationen\/(au[0-9a-f]{12})\/loeschen$/)) && POST) return sende(res, 200, engine.automationLoeschen(tid, x[1], A)), true;
+      if ((x = q.match(/^\/automationen\/(au[0-9a-f]{12})\/jetzt$/)) && POST) return sende(res, 200, engine.automationJetzt(tid, x[1])), true;
       // Werkzeug-Fabrik: eigene Werkzeuge (Freigabe nur hier, durch Menschen)
       if (q === "/werkzeuge" && !POST) return sende(res, 200, { werkzeuge: engine.werkzeugeEigen(tid), isolation: engine._fabrik.ISOLATION }), true;
       if (q === "/werkzeuge" && POST) return sende(res, 200, { werkzeug: await engine._fabrik.entwurf(tid, await lies(req, 512 * 1024), A) }), true;
