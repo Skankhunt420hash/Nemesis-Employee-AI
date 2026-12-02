@@ -62,7 +62,8 @@ Erfolgskriterien Phase 2:
 
 ## Etappe 4 / Phase 5: Projekte (02.12.2026): **TESTED** (Skript-Modell); echtes Gratis-Modell nach Deploy
 - Entscheid Betreiber 02.12.: OpenHands/OpenClaw warten auf ein neues Gerät; erst alles andere fertigstellen (Etappen 4–7).
-- Nächste Etappe: 5 (Mitarbeiter lernen: Skill Factory + Gedächtnis/Autonomie, Phase 6+7).
+- **Ziel des Betreibers (02.12.):** selbst grosse Agenten bauen (Coder, Recherche, Video) und Schwärme mit festen Rollen (Planer, Architekt, Builder, Bug-Fixer, Prüfer) am selben Ergebnis.
+- Nächste Etappe: 5 = Schwarm mit Rollen und Rückgabe-Schleife (Prüfer → Bug-Fixer), Werkzeug-Fabrik (Phase 6), Agenten-Baukasten mit Vorlagen (Video nur Bearbeitung mit ffmpeg; KI-Videoerzeugung kostet, nur auf ausdrücklichen Wunsch).
 
 ## Worker für OpenHands + OpenClaw (01.12.2026): **TESTED** (lokal; OpenClaw nur Ersatz-Gateway)
 - Ein Befehl richtet auf einem zweiten Server OpenHands und OpenClaw ein. Oracle war ausgebucht; Empfehlung: zweites DigitalOcean-Droplet (Betreiber entscheidet über Kosten).
