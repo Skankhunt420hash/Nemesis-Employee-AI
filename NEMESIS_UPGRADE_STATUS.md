@@ -25,8 +25,8 @@ Legende: ✅ implementiert und automatisch getestet · 🧪 getestet mit Skript-
 | Agent Memory | ✅ (einfach) | Gedächtnis + Wissensbasis pro Agent |
 | Skill Registry | ✅ | `werkzeugfabrik.js` (Tests, Freigabe, Versionen) |
 | Agent Communication | ✅ | `delegieren`, Projekte (Ergebnisse fliessen weiter) |
-| Workspace Manager | ✅ / Oberfläche ❌ | Projektordner pro Mandant |
-| Artifact Manager | ⏳ (Dateien, Dokumente, Vorschau; ZIP-Export fehlt) | |
+| Workspace Manager | ✅ | Projektordner pro Mandant, Werkstatt-Oberfläche |
+| Artifact Manager | ✅ | Dateien, Dokumente, Vorschau, Git-Versionen, ZIP-Export (`zip.js`) |
 | Permission Manager | ✅ | `entscheide()` bei jeder Ausführung |
 | Error Recovery | ✅ | Korrektur-Schleifen, Selbstheilung, Wiederaufnahme nach Neustart |
 | Execution Logs | ✅ | Lauf-Protokoll + Audit mit Hash-Kette |
@@ -36,4 +36,58 @@ Legende: ✅ implementiert und automatisch getestet · 🧪 getestet mit Skript-
 
 ## Fortschritt der Schritte
 
-(wird laufend ergänzt)
+| Schritt | Stand | Nachweis |
+|---|---|---|
+| A Bestand + Sicherung | ✅ | Tag `vor-super-agent-upgrade`, diese Datei |
+| B Super Agent Engine | ✅ (bestand weitgehend, siehe Tabelle oben) | bestehende Tests |
+| C Autonomous AI Developer | ✅ 🧪 | neue Werkzeuge `code_suchen`, `git_importieren`, `python3` in der Sandbox; Werkstatt mit Coder-Chat |
+| D Build, Fehlerbehebung, Tests, Vorschau, Export | ✅ 🧪 | `tests/coder-e2e.test.js` |
+| E Ende-zu-Ende-Test | ✅ mit Skript-Modell · ⛔ mit echtem KI-Modell | siehe unten |
+| F Agent Factory + Support-Agent | ✅ 🧪 | `firmenwissen.js`, Vorlage `support`, `tests/firmenwissen.test.js` |
+| G Regression | ✅ | 100 bestanden / 0 fehlgeschlagen / 3 übersprungen; Handy-Test aller 20 Seiten; 3D-Welt unverändert |
+
+### Schritt C/D/E: Coding-Agent (Nachweis `tests/coder-e2e.test.js`, echte Docker-Sandbox)
+Aus der Anforderung „Notiz-App mit Startseite, REST-API, Tests, Build“ hat der Agent in **echter** Ausführung:
+1. Dateien angelegt (package.json, Server, Build, Frontend, Tests),
+2. `npm install` mit echtem Download aus dem npm-Registry ausgeführt (`marked@12.0.2`),
+3. echten Build ausgeführt (Markdown → HTML),
+4. Tests ausgeführt: **rot** (echte Fehlermeldung), mit `code_suchen` die Stelle gefunden, mit `datei_ersetzen` korrigiert, Tests **grün**,
+5. die App gestartet und per HTTP abgefragt (`START OK 200`),
+6. Python in der Sandbox ausgeführt, Git-Version gespeichert, Vorschau bereitgestellt,
+7. die Abschlussprüfung (Build + Tests automatisch) bestanden; danach ZIP-Export (mit `unzip` geprüft, ohne node_modules) und Terminal-Befehl durch den Menschen in der Werkstatt.
+Dazu: echter Git-Import von `github.com/octocat/Hello-World`; Fremd-Hosts und URLs mit Zugangsdaten werden abgelehnt.
+
+**Abnahmekriterium „tatsächliches KI-Modell“: ⛔ BLOCKIERT** in der Entwicklungsumgebung (kein Gratis-Modell-Schlüssel). Die Modellantworten kamen aus einem Skript; alles andere war echt. Auf dem Server (Gemini/Groq vorhanden) ist derselbe Ablauf über die Werkstatt startbar.
+
+### Werkstatt (Zentrale → Mehr → Werkstatt)
+Projekt anlegen/wählen · Auftrag an den Coding-Agenten (Lauf im selben Ordner) · Datei-Explorer · Editor mit Speichern · Terminal (Sandbox, Freigabeliste; nur `npm install` mit Netz) · Git-Import · ZIP-Download · letzte Läufe mit Protokoll/Vorschau. Am iPhone durchgeklickt (mit Docker). Ungespeicherte Eingaben gehen beim automatischen Neuladen nicht mehr verloren.
+
+### Schritt F: Agent Factory
+- Firmenwissen pro Mandant: Import von Text, HTML, **PDF** (eigene Textextraktion inkl. ToUnicode/Type0-Schriften; geprüft mit echter Chromium-PDF; keine gescannten PDFs), **Webseite** (SSRF-geschützt, Fehlerseiten abgelehnt), **FAQ**. Suche mit Wortstamm/Umlaut-Normalisierung und Quellenangabe.
+- Firmenprofil + verbindliche Richtlinien + Weiterleitung, im System-Prompt aller Agenten des Mandanten.
+- Werkzeug `firmenwissen_suchen` (als Fremdinhalt markiert).
+- Vorlage **Kundensupport „Sophie“**: kategorisiert, antwortet nur aus Firmenwissen, Unbekanntes → Ticket, Rückerstattung/Zahlung/Vertrag → Ticket „FREIGABE NOETIG“, Senden immer mit Freigabe, Sprache des Kunden.
+- Mandantentrennung getestet (Suche und Dokumente nicht quer zugänglich).
+- Bereits vorhanden aus dem Lab: einbettbares Website-Widget, eigene Agenten-URL (`/a/<name>`, `/b/<betrieb>`), Kunden-Zentrale mit eigenem Token, Nutzungs-/Kostenstatistik.
+
+## Geänderte und neue Dateien (dieses Upgrade)
+Neu: `NEMESIS_UPGRADE_STATUS.md`, `app/agenten/zip.js`, `app/agenten/firmenwissen.js`, `tests/coder-e2e.test.js`, `tests/firmenwissen.test.js`, `tests/fixtures/preise-chromium.pdf`.
+Geändert: `app/agenten/engine.js` (Werkzeuge code_suchen/git_importieren/firmenwissen_suchen, python3/git clone in der Freigabeliste, Werkstatt-Funktionen, Firmenprofil, Vorlage support), `app/agenten/http.js` (Werkstatt- und Firmenwissen-API), `app/agenten/zentrale.html` (Seiten Werkstatt und Firmenwissen, Schutz ungespeicherter Eingaben), `tests/start-stack.test.js` (Regression 3D-Welt), `tests/mobil.test.js`. Eingebettet: `app/nemesis-app.js`, `install-app.sh` (über `build/build.sh`).
+Nicht verändert: 3D-Welt (`app/nemesis-app.html` unverändert seit dem Wiederherstellungspunkt), alle bestehenden Werkzeuge.
+
+## Integrationen (Abschnitt 6)
+| Integration | Stand |
+|---|---|
+| OmniRoute | ✅ Adapter, Kosten-Gate, echt getestet mit 3.8.54 |
+| OpenHands | ✅ Adapter + Worker-Anschluss, echt getestet mit Agent Server 1.64.0; ⛔ kein Server dafür (Oracle ausgebucht, Betreiber wartet auf eigenes Gerät) |
+| OpenClaw | ✅ Adapter (Vertragstests), im Worker-Installer; ⛔ echtes Gateway nicht getestet (Node-24-Download in der Entwicklungsumgebung blockiert) |
+| GitHub | ✅ Import öffentlicher Repositories; ❌ Push/Pull-Requests (bräuchte einen Zugangsschlüssel des Betreibers) |
+| MCP | ❌ nicht umgesetzt |
+
+## Offene Aufgaben und Hindernisse
+1. ⛔ **Echtes KI-Modell** für die Abnahme des Coding-Agenten: nach dem Deploy auf dem Server testen (Gemini/Groq vorhanden).
+2. **Deploy:** Alles liegt auf dem Entwicklungsbranch; auf `main` erst mit „Ja, deploy“. Server braucht Docker für Terminal/Build (Systemstatus zeigt es; `apt-get install -y docker.io`).
+3. Python-Pakete (pip) in der Sandbox: nicht freigegeben (nur Standardbibliothek).
+4. Mobile Apps (Android/iOS) und Desktop-Builds: ⛔ keine SDKs im Sandbox-Abbild. Web-Apps/PWA, Node, REST-APIs, Python-Skripte: ✅.
+5. MCP-Adapter, GitHub-Push, eigener Browser für Agenten (OpenClaw-artig): offen.
+6. Website-Widget für Zentrale-Agenten (heute: Widget der Lab-Betriebe): Verknüpfung offen.

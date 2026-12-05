@@ -52,6 +52,9 @@ test("Kernfunktionen erreichbar: Lab, Zentrale, Modelle, Betriebe, Schloss", asy
   assert.strictEqual((await get("/zentrale/api/system")).s, 401, "Systemstatus ohne Zugang gesperrt");
   assert.strictEqual((await get("/zentrale/api/integrationen")).s, 401);
   const m = JSON.parse((await get(Z + "/zentrale/api/modelle")).t); assert.strictEqual(m.modelle.modus, "free");
+  // Regression 3D-Welt: Route antwortet, Lab enthaelt die Welt weiterhin
+  const welt = await get(Z + "/welt?raum=nemesis"); assert.strictEqual(welt.s, 200, "Welt-Route: " + welt.t.slice(0, 200)); JSON.parse(welt.t);
+  assert.match(app.t, /THREE/, "3D-Welt im Lab vorhanden");
 });
 test("Von aussen (wie ueber Caddy): oeffentliche Seiten erreichbar, Interna gesperrt", async () => {
   const aussen = { headers: { "X-Forwarded-For": "203.0.113.9" } };

@@ -175,6 +175,12 @@ function createHttp(engine, opt) {
       }
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/stopp$/)) && POST) return sende(res, 200, engine.stoppe(tid, x[1], A)), true;
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/freigabe$/)) && POST) return sende(res, 200, { lauf: engine.freigabeEntscheiden(tid, x[1], await lies(req), A) }), true;
+      // Firmenwissen (Agent Factory): Import Text/HTML/Website/PDF/FAQ, Suche, Loeschen
+      if (q === "/firmenwissen" && !POST) return sende(res, 200, { dokumente: engine._firmenwissen.liste(tid) }), true;
+      if (q === "/firmenwissen" && POST) return sende(res, 200, { dokument: await engine._firmenwissen.importieren(tid, await lies(req, 15 * 1048576), A) }), true;
+      if (q === "/firmenwissen/suche" && !POST) return sende(res, 200, { treffer: engine._firmenwissen.suchen(tid, String(url.searchParams.get("q") || ""), 8) }), true;
+      if ((x = q.match(/^\/firmenwissen\/(d[0-9a-f]{12})$/)) && !POST) return sende(res, 200, { dokument: engine._firmenwissen.lesen(tid, x[1]) }), true;
+      if ((x = q.match(/^\/firmenwissen\/(d[0-9a-f]{12})\/loeschen$/)) && POST) return sende(res, 200, engine._firmenwissen.loeschen(tid, x[1], A)), true;
       // Werkstatt: Projektordner, Editor, Terminal (Sandbox), Git-Import, ZIP-Export
       if (q === "/werkstatt" && !POST) return sende(res, 200, { projekte: engine.werkstattProjekte(tid), sandbox: engine.sandbox.info() }), true;
       if (q === "/werkstatt/datei" && POST) return sende(res, 200, engine.werkstattSchreiben(tid, await lies(req, 3 * 1048576), A)), true;

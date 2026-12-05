@@ -60,6 +60,9 @@ Erfolgskriterien Phase 2:
 - Worker-Relay, Worker-Programm, Installationsskript, Zentrale-Knopf „Oracle-Worker verbinden“. Echt getestet: OpenHands 1.64.0 → Worker → NEMESIS.
 - Für den Betreiber: Oracle-VM (Ubuntu 24.04, Ampere A1) anlegen, Befehl aus der Zentrale einfügen. Mehr nicht.
 
+## Super Agent Company Upgrade V1.0 (05.12.2026): Schritte A–G erledigt, siehe `NEMESIS_UPGRADE_STATUS.md`
+- Nächster Schritt: Deploy-Freigabe; danach echter Modell-Test des Coding-Agenten auf dem Server (Werkstatt). Offen: MCP, GitHub-Push, eigener Browser, Widget für Zentrale-Agenten, pip in der Sandbox.
+
 ## Vollautomatik (03.12.2026): **TESTED** (Skript-Modell)
 - Automationen mit Zeitplan, Intervall, Posteingang, Webhook, Telegram. Nächster Schritt: eigener Browser für Agenten (OpenClaw-artig, eigene Software), dann NEMESIS Coder + Software-Team.
 

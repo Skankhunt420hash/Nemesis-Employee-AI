@@ -303,6 +303,7 @@ const GEN = require("./generator.js");
 const { createFabrik } = require("./werkzeugfabrik.js");
 const { createAutomationen } = require("./automationen.js");
 const { zipOrdner } = require("./zip.js");
+const { createFirmenwissen } = require("./firmenwissen.js");
 
 /* ---------------------------------------------------------------------
    Werkzeuge. art: lesen | schreiben | ausfuehren | destruktiv | extern
@@ -408,6 +409,8 @@ werkzeug("wissen_suchen", { art: "lesen", kategorie: "Gedaechtnis", text: "Durch
       .filter((x) => x.s > 0).sort((a2, b) => b.s - a2.s).slice(0, 5).map((x) => ({ titel: x.k.titel, text: kurz(x.k.text, 2000) }));
     return { treffer };
   } });
+werkzeug("firmenwissen_suchen", { art: "lesen", kategorie: "Gedaechtnis", liestFremdes: true, text: "Durchsucht das bestaetigte Firmenwissen des Unternehmens (Dokumente, Webseite, PDFs, FAQ) und liefert passende Abschnitte mit Quelle. Antworte Kunden nur mit Informationen, die hier stehen.", args: '{"frage":"Was kostet ein Damenhaarschnitt?"}',
+  run: (c, a) => { const t = c.engine._firmenwissen.suchen(c.mandant.id, String(a.frage || ""), 5); return { treffer: t.map((x) => Object.assign({}, x, { text: kurz(x.text, 1500) })), hinweis: t.length ? "Nur diese Informationen sind bestaetigt." : "Nichts gefunden. Nichts erfinden: dem Kunden ehrlich sagen und an einen Menschen weiterleiten." }; } });
 werkzeug("gedaechtnis_merken", { art: "schreiben", kategorie: "Gedaechtnis", text: "Merkt sich eine Erkenntnis dauerhaft (fuer kuenftige Auftraege).", args: '{"notiz":"Kunde bevorzugt Du-Form"}',
   run: (c, a) => { const t = kurz(a.notiz, 500); if (!t) throw new Error("notiz fehlt"); c.engine._gedaechtnis(c.mandant.id, c.agent.id, t, c.lauf.id); return { gemerkt: t }; } });
 
@@ -541,6 +544,14 @@ const VORLAGEN = {
     avatar: { form: "rund", farbe: "#A78BFA", akzent: "#FFD23F", frisur: 3, accessoire: "lupe" }, autonomie: 2,
     werkzeuge: { web_lesen: "autonom", wissen_suchen: "autonom", gedaechtnis_merken: "autonom", datei_schreiben: "begrenzt", datei_lesen: "autonom", dateien_liste: "autonom" },
   },
+  support: {
+    name: "Sophie", rolle: "Kundensupport", fachgebiet: "Kundenfragen, Produkte und Dienstleistungen, Termine, Tickets",
+    persoenlichkeit: { ton: "freundlich, geduldig, Sie-Form (passt sich der Sprache des Kunden an)", stil: "klar, kurz, nur bestaetigte Fakten", eigenschaften: ["hilfsbereit", "ehrlich", "mehrsprachig"], antrieb: "Jede Anfrage korrekt beantwortet oder sauber an einen Menschen uebergeben." },
+    avatar: { form: "rund", farbe: "#3DDC97", akzent: "#22E0FF", frisur: 3, accessoire: "headset" }, autonomie: 1,
+    anweisungen: "Arbeitsweise:\n1. Anfrage lesen, Sprache und Anliegen erkennen, mit mail_einordnen kategorisieren (Frage, Termin, Bestellung, Reklamation, Sonstiges).\n2. Mit firmenwissen_suchen die Antwort im bestaetigten Firmenwissen suchen. Nur was dort steht, gilt als Fakt.\n3. Antwort in der Sprache des Kunden mit antwort_entwerfen erstellen und die Quelle im Gedanken nennen.\n4. Steht etwas NICHT im Firmenwissen: nichts erfinden, dem Kunden ehrlich sagen, dass ein Mitarbeiter sich meldet, und mit aufgabe_anlegen ein Ticket fuer einen Menschen anlegen.\n5. Rueckerstattungen, Zahlungen, Vertragsaenderungen, Kulanz, Rechtsfragen: nie selbst zusagen. Immer Ticket mit Titel 'FREIGABE NOETIG: ...' anlegen.\n6. Senden nur mit antwort_senden (braucht immer eine menschliche Freigabe).\n7. Am Ende kurz zusammenfassen: was beantwortet, welche Tickets, was offen.",
+    werkzeuge: { firmenwissen_suchen: "autonom", wissen_suchen: "autonom", posteingang: "autonom", mail_lesen: "autonom", mail_einordnen: "autonom", antwort_entwerfen: "autonom",
+      antwort_senden: "bestaetigung", aufgaben_liste: "autonom", aufgabe_anlegen: "autonom", gedaechtnis_merken: "autonom" },
+  },
   manager: {
     name: "Leo", rolle: "Projektleiter", fachgebiet: "Planung, Delegation, Abnahme",
     persoenlichkeit: { ton: "klar", stil: "verteilt Arbeit und prueft Ergebnisse", eigenschaften: ["strukturiert", "fordernd"], antrieb: "Das Ziel in der Zeit erreichen." },
@@ -654,7 +665,13 @@ function createEngine(opt) {
     if (b.limits && typeof b.limits === "object") for (const k of ["llmProTag", "werkzeugeProTag", "maxParallel", "maxStunden", "kostenProTagChf"]) if (b.limits[k] != null && isFinite(+b.limits[k])) m.limits[k] = Math.max(0, +b.limits[k]);
     if (b.politik && typeof b.politik === "object") { if ("externAutonom" in b.politik) m.politik.externAutonom = !!b.politik.externAutonom; if ("demo" in b.politik) m.politik.demo = !!b.politik.demo; }
     if (b.name) m.name = kurz(b.name, 80);
-    mandantSpeichern(m); audit(tid, akteur, "mandant.einstellungen", { limits: m.limits, politik: m.politik });
+    if (b.profil && typeof b.profil === "object") {
+      const p = Object.assign({}, m.profil || {});
+      for (const [k, n] of [["beschreibung", 2000], ["website", 200], ["kontakt", 300], ["sprachen", 120], ["richtlinien", 4000], ["eskalation", 300], ["oeffnungszeiten", 500]]) if (b.profil[k] != null) p[k] = kurz(String(b.profil[k]), n);
+      if (b.profil.farbe != null) p.farbe = /^#[0-9a-f]{6}$/i.test(b.profil.farbe) ? b.profil.farbe : p.farbe || "";
+      m.profil = p;
+    }
+    mandantSpeichern(m); audit(tid, akteur, "mandant.einstellungen", { limits: m.limits, politik: m.politik, profil: m.profil ? Object.keys(m.profil) : [] });
     return mandantOeffentlich(m);
   }
   function mandantLoeschen(tid, bestaetigung, akteur) {
@@ -922,6 +939,8 @@ function createEngine(opt) {
       "Du bist " + a.name + ", " + a.rolle + (a.fachgebiet ? " (Fachgebiet: " + a.fachgebiet + ")" : "") + " bei " + m.name + ".",
       p.ton || p.stil || p.antrieb ? "Persoenlichkeit: " + [p.ton, p.stil, (p.eigenschaften || []).join(", "), p.antrieb ? "Antrieb: " + p.antrieb : ""].filter(Boolean).join("; ") + "." : "",
       a.anweisungen ? "Zusaetzliche Anweisungen des Betreibers:\n" + a.anweisungen : "",
+      m.profil && (m.profil.beschreibung || m.profil.richtlinien) ? "Ueber das Unternehmen " + m.name + ":\n" + [m.profil.beschreibung, m.profil.oeffnungszeiten ? "Oeffnungszeiten: " + m.profil.oeffnungszeiten : "", m.profil.kontakt ? "Kontakt: " + m.profil.kontakt : "", m.profil.sprachen ? "Sprachen: " + m.profil.sprachen : ""].filter(Boolean).join("\n") +
+        (m.profil.richtlinien ? "\nVERBINDLICHE Unternehmensrichtlinien:\n" + m.profil.richtlinien : "") + (m.profil.eskalation ? "\nWeiterleitung an Menschen: " + m.profil.eskalation : "") : "",
       (a.gedaechtnis || []).length ? "Dein Gedaechtnis (fruehere Erkenntnisse):\n" + a.gedaechtnis.slice(-15).map((g) => "- " + g.text).join("\n") : "",
       "Du arbeitest selbststaendig an einem Auftrag, Schritt fuer Schritt, mit echten Werkzeugen. Jedes Werkzeug wird wirklich ausgefuehrt; du bekommst das echte Ergebnis.",
       "Deine Werkzeuge:\n" + (liste || "(keine)"),
@@ -1327,6 +1346,9 @@ function createEngine(opt) {
   const fabrik = createFabrik({ datei, liesJson, schreibJson, audit, melde, eingebaut: new Set(Object.keys(werkzeuge)) });
   function werkzeugDef(tid, name) { return werkzeuge[name] || fabrik.alsWerkzeug(tid, name); }
 
+  /* ---------- Firmenwissen pro Mandant (firmenwissen.js) ---------- */
+  const firmenwissen = createFirmenwissen({ datei, liesJson, schreibJson, audit, webLesen: (u) => webLesenFn(u, { max: 400000 }) });
+
   /* ---------- Werkstatt: Mensch und Agent im selben Projektordner (Dateien, Terminal, Git-Import, ZIP) ---------- */
   function werkstattProjekte(tid) {
     const d = path.join(mDir(tid), "projekte"); let l = [];
@@ -1398,6 +1420,8 @@ function createEngine(opt) {
     agentenLaden, agentHolen, agentSpeichern, agentLoeschen, agentEntwerfen,
     // Werkzeug-Fabrik
     _fabrik: fabrik, werkzeugeEigen: fabrik.liste,
+    // Firmenwissen
+    _firmenwissen: firmenwissen,
     // Werkstatt
     werkstattProjekte, werkstattSchreiben, werkstattBefehl, werkstattImport, werkstattZip,
     // Automationen

@@ -2,6 +2,9 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 05.12.2026: Super Agent Company Upgrade V1.0 (Schritte A–G)
+Details und Nachweise: `NEMESIS_UPGRADE_STATUS.md`. Neu: Coding-Werkzeuge (`code_suchen`, `git_importieren`, `python3`), ZIP-Export, **Werkstatt** (Coder-Chat, Dateien, Editor, Terminal, Git-Import, ZIP), **Firmenwissen** (Text/HTML/PDF/Website/FAQ, Suche, Profil, Richtlinien), Vorlage **Kundensupport**. Ende-zu-Ende-Test des Coding-Agenten in echter Docker-Sandbox (npm install, Build, Tests rot→grün, Start, ZIP). Tests: 100 bestanden / 0 fehlgeschlagen / 3 übersprungen. Echtes KI-Modell: blockiert (kein Schlüssel in der Entwicklungsumgebung). 3D-Welt unverändert.
+
 ## 03.12.2026: Vollautomatik (Automationen)
 - **Neu:** `app/agenten/automationen.js`. Agenten starten Aufträge selbst: Zeitplan (Uhrzeit + Wochentage, Europe/Zurich inkl. Sommer-/Winterzeit; Uhrzeit in der Umstellungslücke → eine Stunde später), Intervall (ab 15 Min), neue Nachricht im Office-Posteingang, Webhook (geheime Adresse, nur Hash gespeichert, 30/Std, nur POST), Telegram-Befehl `/auto Name Text` im gekoppelten Betreiber-Chat (Ergebnis kommt dorthin zurück).
 - Jeder Start ist ein normaler Lauf mit Rechten/Freigaben des Agenten. Daten von aussen gehen nur als markierte DATEN in den Auftrag, der Lauf startet mit Fremdinhalt-Markierung (Prompt-Injection-Sperre). Kein Überlappen, Tageslimit pro Automation, Pause, Notaus, Audit für Start/Übersprungen/Änderung.

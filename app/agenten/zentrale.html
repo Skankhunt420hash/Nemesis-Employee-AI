@@ -219,7 +219,7 @@ function avatarSvg(av, name, groesse) {
 /* ================= Navigation ================= */
 const SEITEN = [
   ["uebersicht", "◈", "Übersicht"], ["agenten", "◉", "Agenten"], ["auftraege", "▶", "Aufträge"], ["freigaben", "✓", "Freigaben"],
-  ["projekte", "⬡", "Projekte"], ["werkstatt", "⌨", "Werkstatt"], ["automationen", "⟳", "Automationen"], ["werkzeuge", "⚒", "Werkzeuge"], ["office", "✉", "Office"], ["dateien", "▤", "Dateien"], ["kosten", "₣", "Kosten"], ["audit", "⛨", "Audit-Log"], ["einstellungen", "⚙", "Einstellungen"],
+  ["projekte", "⬡", "Projekte"], ["werkstatt", "⌨", "Werkstatt"], ["firmenwissen", "❖", "Firmenwissen"], ["automationen", "⟳", "Automationen"], ["werkzeuge", "⚒", "Werkzeuge"], ["office", "✉", "Office"], ["dateien", "▤", "Dateien"], ["kosten", "₣", "Kosten"], ["audit", "⛨", "Audit-Log"], ["einstellungen", "⚙", "Einstellungen"],
 ];
 function nav() {
   const fr = (S.daten.uebersicht && S.daten.uebersicht.freigaben) || 0;
@@ -397,6 +397,30 @@ async function laufDetail() {
   <div class="karte"><h3>Rechte in diesem Lauf</h3><div class="mut klein">Eingefroren beim Start · Autonomie ${l.autonomie}</div><table class="t" style="margin-top:8px"><tbody>${Object.entries(l.rechte).filter(([, v]) => v !== "aus").map(([k, v]) => `<tr><td class="mono klein">${esc(k)}</td><td class="klein">${esc(S.katalog.modi.find((m) => m.id === v).text)}</td></tr>`).join("")}</tbody></table>
   <h3 style="margin-top:18px">Dateien <button class="knopf klein" style="margin-left:auto" data-projekt="${esc(l.projekt)}">Öffnen</button></h3><div class="mut klein mono">Projekt: ${esc(l.projekt)}</div></div></div>`;
 }
+
+/* ---------- Firmenwissen + Firmenprofil (Agent Factory) ---------- */
+SEITE.firmenwissen = async () => {
+  S.auto = 0;
+  const { dokumente } = await mApi("/firmenwissen");
+  const m = (S.daten.uebersicht && S.daten.uebersicht.mandant) || {}; const p = m.profil || {};
+  const typ = { pdf: "PDF", web: "Webseite", faq: "FAQ", dokument: "Dokument", richtlinie: "Richtlinie" };
+  const tr = S.fwTreffer;
+  return kopf("Firmenwissen", "Bestätigtes Wissen dieses Unternehmens. Agenten mit dem Werkzeug „firmenwissen_suchen“ antworten nur damit. Getrennt von allen anderen Kunden.") +
+  `<div class="karte" style="margin-bottom:14px"><h3>Firmenprofil &amp; Richtlinien</h3>
+    <label class="f">Beschreibung</label><textarea class="e" id="fpBeschr" rows="2" placeholder="Coiffeursalon in Zürich-Wiedikon, seit 1998.">${esc(p.beschreibung || "")}</textarea>
+    <div class="raster r2"><div><label class="f">Öffnungszeiten</label><input class="e" id="fpZeiten" value="${esc(p.oeffnungszeiten || "")}" placeholder="Di–Sa 9–18 Uhr"></div><div><label class="f">Sprachen</label><input class="e" id="fpSpr" value="${esc(p.sprachen || "")}" placeholder="Deutsch, Englisch, Italienisch"></div>
+      <div><label class="f">Kontakt</label><input class="e" id="fpKontakt" value="${esc(p.kontakt || "")}" placeholder="044 123 45 67, info@…"></div><div><label class="f">Weiterleitung an Menschen</label><input class="e" id="fpEsk" value="${esc(p.eskalation || "")}" placeholder="bella@salon.ch"></div></div>
+    <label class="f">Verbindliche Richtlinien (gelten für alle Agenten)</label><textarea class="e" id="fpRicht" rows="3" placeholder="Keine Rabatte versprechen. Rückerstattungen nur durch die Inhaberin.">${esc(p.richtlinien || "")}</textarea>
+    <div class="zeile" style="margin-top:8px"><button class="knopf pri" data-fpspeichern>Profil speichern</button></div></div>
+  <div class="karte" style="margin-bottom:14px"><h3>Wissen hinzufügen</h3>
+    <div class="raster r2"><div><label class="f">PDF-Datei</label><input class="e" type="file" id="fwPdf" accept="application/pdf"><button class="knopf klein" style="margin-top:6px" data-fwpdf>PDF importieren</button><div class="mut klein">Text-PDFs. Gescannte PDFs werden nicht erkannt.</div></div>
+      <div><label class="f">Webseite</label><input class="e mono" id="fwUrl" placeholder="https://www.mein-salon.ch/preise"><button class="knopf klein" style="margin-top:6px" data-fwurl>Webseite importieren</button><div class="mut klein">Nur Seiten, die du nutzen darfst.</div></div></div>
+    <label class="f">Text (z.B. Preisliste, Produktinfos)</label><input class="e" id="fwTitel" placeholder="Titel"><textarea class="e" id="fwText" rows="3" style="margin-top:6px"></textarea><button class="knopf klein" style="margin-top:6px" data-fwtext>Text speichern</button>
+    <label class="f" style="margin-top:12px">FAQ (eine Zeile pro Frage: Frage | Antwort)</label><textarea class="e" id="fwFaq" rows="3" placeholder="Kann ich mit Twint bezahlen? | Ja, Twint und Karte."></textarea><button class="knopf klein" style="margin-top:6px" data-fwfaq>FAQ speichern</button></div>
+  <div class="karte" style="margin-bottom:14px"><h3>Testen: Was findet ein Agent?</h3><div class="zeile" style="gap:8px"><input class="e" id="fwFrage" placeholder="Was kostet ein Damenhaarschnitt?" style="flex:1" value="${esc(S.fwFrage || "")}"><button class="knopf" data-fwsuche>Suchen</button></div>
+    ${tr ? (tr.length ? tr.map((t) => `<div class="pjauf" style="margin-top:8px"><div class="klein"><b>${esc(t.quelle)}</b> · ${esc(typ[t.typ] || t.typ)} · Abschnitt ${t.abschnitt}</div><div class="mailtext">${esc(t.text)}</div></div>`).join("") : '<div class="hinweis" style="margin-top:8px">Nichts gefunden. Ein Agent würde das ehrlich sagen und an einen Menschen weiterleiten.</div>') : ""}</div>
+  <div class="karte"><h3>Dokumente (${dokumente.length})</h3>${dokumente.length ? `<div class="pjaufgaben">${dokumente.slice().reverse().map((d) => `<div class="pjauf"><div class="pjkopf"><b>${esc(d.titel)}</b><span class="chip">${esc(typ[d.typ] || d.typ)}</span></div><div class="mut klein" style="overflow-wrap:anywhere">${esc(d.quelle)} · ${d.zeichen} Zeichen · ${d.abschnitte} Abschnitte · ${zeit(d.erstellt)}</div><div><button class="knopf klein gefahr" data-fwweg="${d.id}">Löschen</button></div></div>`).join("")}</div>` : '<div class="leer">Noch kein Firmenwissen.</div>'}</div>`;
+};
 
 /* ---------- Werkstatt: Coder-Chat, Dateien, Editor, Terminal, Git-Import, ZIP ---------- */
 SEITE.werkstatt = async () => {
@@ -827,6 +851,17 @@ function binde() {
       if ("neuauftrag" in d) return neuerAuftrag(d.neuauftrag);
       if ("zurueck" in d) { ENTWURF = null; return geh(S.seite, { laufId: "", agentId: "", projektId: "", wzName: "" }); }
       if (d.wz) return geh("werkzeuge", { wzName: d.wz });
+      if ("fpspeichern" in d) { await mApi("/einstellungen", { profil: { beschreibung: $("#fpBeschr").value, oeffnungszeiten: $("#fpZeiten").value, sprachen: $("#fpSpr").value, kontakt: $("#fpKontakt").value, eskalation: $("#fpEsk").value, richtlinien: $("#fpRicht").value } }); await laden(); toast("Profil gespeichert"); return zeichne(); }
+      if ("fwtext" in d) { await mApi("/firmenwissen", { titel: $("#fwTitel").value.trim() || "Notiz", text: $("#fwText").value }); toast("Gespeichert"); return zeichne(); }
+      if ("fwurl" in d) { t.disabled = true; t.textContent = "Lade …"; try { await mApi("/firmenwissen", { url: $("#fwUrl").value.trim() }); toast("Webseite importiert"); } finally { t.disabled = false; } return zeichne(); }
+      if ("fwfaq" in d) { const faq = $("#fwFaq").value.split("\n").map((z) => z.split("|")).filter((x) => x.length >= 2 && x[0].trim() && x[1].trim()).map((x) => ({ frage: x[0].trim(), antwort: x.slice(1).join("|").trim() })); if (!faq.length) return toast("Format: Frage | Antwort"); await mApi("/firmenwissen", { faq }); toast(faq.length + " Fragen gespeichert"); return zeichne(); }
+      if ("fwpdf" in d) {
+        const f = $("#fwPdf").files[0]; if (!f) return toast("Erst eine PDF wählen"); if (f.size > 10 * 1048576) return toast("PDF zu gross (max. 10 MB)");
+        const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(f); });
+        t.disabled = true; t.textContent = "Lese PDF …"; try { await mApi("/firmenwissen", { titel: f.name.replace(/\.pdf$/i, ""), pdfBase64: b64, dateiname: f.name }); toast("PDF importiert"); } finally { t.disabled = false; } return zeichne();
+      }
+      if ("fwsuche" in d) { S.fwFrage = $("#fwFrage").value; S.fwTreffer = (await mApi("/firmenwissen/suche?q=" + encodeURIComponent(S.fwFrage))).treffer; return zeichne(); }
+      if (d.fwweg) { if (!confirm("Dokument löschen?")) return; await mApi("/firmenwissen/" + d.fwweg + "/loeschen", {}); return zeichne(); }
       if ("wsneu" in d) {
         const n = $("#wsNeu").value.trim().toLowerCase(); if (!/^[a-z0-9][a-z0-9_-]{1,40}$/.test(n)) return toast("Name: Kleinbuchstaben, Zahlen, - und _ (2–41 Zeichen)");
         await mApi("/werkstatt/datei", { projekt: n, pfad: "README.md", inhalt: "# " + n + "\n" }); S.wsProjekt = n; S.wsDatei = ""; S.wsAusgabe = null; return zeichne();
