@@ -137,7 +137,9 @@ function dateiListe(basis, unter, max) {
 const ERLAUBTE_BEFEHLE = {
   node: (a) => a.length >= 1 && !a.some((x) => /^--(allow|experimental-permission|inspect)/.test(x)),
   npm: (a) => ["install", "ci", "test", "run", "init", "ls", "pack"].includes(a[0]),
-  git: (a) => ["init", "add", "commit", "status", "log", "diff", "rev-parse", "branch", "checkout", "tag", "show"].includes(a[0]),
+  git: (a) => ["init", "add", "commit", "status", "log", "diff", "rev-parse", "branch", "checkout", "tag", "show", "clone"].includes(a[0]),
+  // Python (Standardbibliothek; Tests z.B. mit "python3 -m unittest"). Laeuft wie alles andere nur in der Sandbox.
+  python3: (a) => a.length >= 1,
   ls: () => true,
   cat: () => true,
 };
@@ -168,7 +170,7 @@ function erstelleSandbox(cfg) {
         "--pids-limit", String(cfg.pids), "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "1000:1000",
         "-e", "HOME=/tmp", "-e", "npm_config_cache=/tmp/.npm", "-e", "npm_config_update_notifier=false", "-e", "CI=1",
         "-v", ordner + ":/w", "-w", "/w"];
-      if (netz && cfg.caDatei) pargs.push("-v", cfg.caDatei + ":/etc/nx-ca.crt:ro", "-e", "NODE_EXTRA_CA_CERTS=/etc/nx-ca.crt", "-e", "npm_config_cafile=/etc/nx-ca.crt");
+      if (netz && cfg.caDatei) pargs.push("-v", cfg.caDatei + ":/etc/nx-ca.crt:ro", "-e", "NODE_EXTRA_CA_CERTS=/etc/nx-ca.crt", "-e", "npm_config_cafile=/etc/nx-ca.crt", "-e", "GIT_SSL_CAINFO=/etc/nx-ca.crt");
       if (bef === "git") pargs.push("-e", "GIT_CONFIG_NOSYSTEM=1", "-e", "GIT_AUTHOR_NAME=Nemesis Agent", "-e", "GIT_AUTHOR_EMAIL=agent@nemesis.local", "-e", "GIT_COMMITTER_NAME=Nemesis Agent", "-e", "GIT_COMMITTER_EMAIL=agent@nemesis.local");
       pargs.push(cfg.bild, bef, ...args);
       prog = "docker";
@@ -300,6 +302,7 @@ const { createProjekte } = require("./projekte.js");
 const GEN = require("./generator.js");
 const { createFabrik } = require("./werkzeugfabrik.js");
 const { createAutomationen } = require("./automationen.js");
+const { zipOrdner } = require("./zip.js");
 
 /* ---------------------------------------------------------------------
    Werkzeuge. art: lesen | schreiben | ausfuehren | destruktiv | extern
@@ -331,7 +334,39 @@ werkzeug("datei_ersetzen", { art: "schreiben", kategorie: "Dateien", text: "Erse
 werkzeug("datei_loeschen", { art: "destruktiv", kategorie: "Dateien", text: "Loescht eine Datei im Arbeitsordner.", args: '{"pfad":"alt.txt"}',
   run: (c, a) => { const f = sichererPfad(c.ordner, a.pfad); if (fs.statSync(f).isDirectory()) throw new Error("Nur Dateien"); fs.unlinkSync(f); return { geloescht: a.pfad }; } });
 
-werkzeug("befehl", { art: "ausfuehren", kategorie: "Terminal", timeoutMs: 15 * 60000, text: "Fuehrt einen Befehl in der isolierten Sandbox aus (ohne Netz). Erlaubt: node, npm (test/run/init/ls), git, ls, cat.", args: '{"argv":["npm","run","build"],"timeoutSek":120}',
+werkzeug("code_suchen", { art: "lesen", kategorie: "Dateien", text: "Durchsucht alle Textdateien im Arbeitsordner nach einem Text oder regulaeren Ausdruck (ohne node_modules/.git) und liefert Datei und Zeile.", args: '{"suche":"function login","regex":false,"ordner":"src"}',
+  run: (c, a) => {
+    const suche = String(a.suche || ""); if (!suche) throw new Error("suche fehlt");
+    let re; try { re = a.regex ? new RegExp(suche, "i") : null; } catch (e) { throw new Error("Ungueltiger regulaerer Ausdruck"); }
+    const basis = a.ordner ? sichererPfad(c.ordner, a.ordner) : c.ordner, treffer = []; let dateien = 0;
+    const lauf = (d) => {
+      for (const n of fs.readdirSync(d, { withFileTypes: true })) {
+        if (treffer.length >= 200 || dateien > 3000) return;
+        if (n.name === "node_modules" || n.name === ".git" || n.name === ".npm") continue;
+        const f = path.join(d, n.name);
+        if (n.isDirectory()) { lauf(f); continue; }
+        if (!n.isFile() || fs.statSync(f).size > 1024 * 1024) continue;
+        dateien++;
+        const t = fs.readFileSync(f, "utf8"); if (t.includes("\u0000")) continue;
+        t.split("\n").forEach((z, i) => { if (treffer.length < 200 && (re ? re.test(z) : z.toLowerCase().includes(suche.toLowerCase()))) treffer.push({ datei: path.relative(c.ordner, f), zeile: i + 1, text: kurz(z.trim(), 200) }); });
+      }
+    };
+    lauf(basis);
+    return { treffer, anzahl: treffer.length, durchsucht: dateien, abgeschnitten: treffer.length >= 200 };
+  } });
+werkzeug("git_importieren", { art: "ausfuehren", kategorie: "Software", timeoutMs: 6 * 60000, text: "Holt ein oeffentliches Git-Repository (GitHub, GitLab, Codeberg, Bitbucket) per https in einen Unterordner des Arbeitsordners, um es weiterzuentwickeln.", args: '{"url":"https://github.com/user/projekt","ordner":"projekt"}',
+  run: async (c, a) => {
+    const url = String(a.url || "").trim().replace(/\/+$/, "");
+    if (!/^https:\/\/(github\.com|gitlab\.com|codeberg\.org|bitbucket\.org)\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(\.git)?$/.test(url)) throw new Error("Nur oeffentliche https-Repositories von github.com, gitlab.com, codeberg.org oder bitbucket.org (ohne Zugangsdaten)");
+    const ordner = String(a.ordner || url.split("/").pop().replace(/\.git$/, "")).replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60);
+    if (!ordner || ordner.startsWith(".")) throw new Error("Ungueltiger Zielordner");
+    if (fs.existsSync(sichererPfad(c.ordner, ordner))) throw new Error("Zielordner existiert schon: " + ordner);
+    const r = await c.engine.sandbox.fuehreAus({ ordner: c.ordner, argv: ["git", "clone", "--depth", "1", "--", url, ordner], netz: true, timeoutMs: 5 * 60000, lauf: c.lauf });
+    if (r.code !== 0) return r;
+    if (ordnerGroesse(c.ordner) > MAX_ORDNER) { fs.rmSync(sichererPfad(c.ordner, ordner), { recursive: true, force: true }); throw new Error("Repository zu gross fuer den Arbeitsordner"); }
+    return { ok: true, ordner, dateien: dateiListe(sichererPfad(c.ordner, ordner), "", 100) };
+  } });
+werkzeug("befehl", { art: "ausfuehren", kategorie: "Terminal", timeoutMs: 15 * 60000, text: "Fuehrt einen Befehl in der isolierten Sandbox aus (ohne Netz). Erlaubt: node, npm (test/run/init/ls/pack), python3, git, ls, cat.", args: '{"argv":["npm","run","build"],"timeoutSek":120}',
   run: async (c, a) => { const argv = Array.isArray(a.argv) ? a.argv : String(a.befehl || "").trim().split(/\s+/); return await c.engine.sandbox.fuehreAus({ ordner: c.ordner, argv, netz: false, timeoutMs: (Number(a.timeoutSek) || 120) * 1000, lauf: c.lauf }); } });
 werkzeug("pakete_installieren", { art: "ausfuehren", kategorie: "Terminal", timeoutMs: 15 * 60000, text: "npm install in der Sandbox (mit Netz, Install-Skripte deaktiviert).", args: '{"pakete":["optional"],"dev":false}',
   run: async (c, a) => {
@@ -497,7 +532,8 @@ const VORLAGEN = {
     avatar: { form: "eckig", farbe: "#FFD23F", akzent: "#22E0FF", frisur: 1, accessoire: "brille" }, autonomie: 2,
     werkzeuge: { dateien_liste: "autonom", datei_lesen: "autonom", datei_schreiben: "autonom", datei_ersetzen: "autonom", datei_loeschen: "begrenzt",
       befehl: "autonom", pakete_installieren: "autonom", tests_ausfuehren: "autonom", build_ausfuehren: "autonom", version_speichern: "autonom",
-      vorschau_bereitstellen: "autonom", web_lesen: "lesen", wissen_suchen: "autonom", gedaechtnis_merken: "autonom", werkzeug_bauen: "autonom" },
+      vorschau_bereitstellen: "autonom", web_lesen: "lesen", wissen_suchen: "autonom", gedaechtnis_merken: "autonom", werkzeug_bauen: "autonom",
+      code_suchen: "autonom", git_importieren: "bestaetigung" },
   },
   researcher: {
     name: "Mira", rolle: "Researcherin", fachgebiet: "Recherche, Markt, Fakten pruefen",
@@ -1291,6 +1327,36 @@ function createEngine(opt) {
   const fabrik = createFabrik({ datei, liesJson, schreibJson, audit, melde, eingebaut: new Set(Object.keys(werkzeuge)) });
   function werkzeugDef(tid, name) { return werkzeuge[name] || fabrik.alsWerkzeug(tid, name); }
 
+  /* ---------- Werkstatt: Mensch und Agent im selben Projektordner (Dateien, Terminal, Git-Import, ZIP) ---------- */
+  function werkstattProjekte(tid) {
+    const d = path.join(mDir(tid), "projekte"); let l = [];
+    try { l = fs.readdirSync(d, { withFileTypes: true }).filter((x) => x.isDirectory() && /^[a-z0-9][a-z0-9_-]{1,40}$/.test(x.name)); } catch (e) {}
+    return l.map((x) => { const st = fs.statSync(path.join(d, x.name)); return { name: x.name, geaendert: st.mtime.toISOString(), bytes: ordnerGroesse(path.join(d, x.name)) }; })
+      .sort((a, b) => (a.geaendert < b.geaendert ? 1 : -1));
+  }
+  function werkstattSchreiben(tid, b, akteur) {
+    const c = { ordner: projektOrdner(tid, b.projekt) };
+    const r = W.datei_schreiben.run(c, { pfad: b.pfad, inhalt: b.inhalt });
+    audit(tid, akteur, "werkstatt.datei", { projekt: b.projekt, pfad: kurz(b.pfad, 200), bytes: r.bytes });
+    return r;
+  }
+  async function werkstattBefehl(tid, b, akteur) {
+    const argv = Array.isArray(b.argv) ? b.argv.map(String) : String(b.befehl || "").trim().split(/\s+/).filter(Boolean);
+    if (!argv.length) throw Object.assign(new Error("Befehl fehlt"), { code: 400 });
+    if (GLOBAL.notaus) throw Object.assign(new Error("NOTAUS aktiv"), { code: 423 });
+    const m = mandantLaden(tid); if (verbrauch(m).werkzeuge >= m.limits.werkzeugeProTag) throw Object.assign(new Error("Tageslimit erreicht"), { code: 429 });
+    zaehle(tid, "werkzeug");
+    audit(tid, akteur, "werkstatt.befehl", { projekt: b.projekt, argv: argv.slice(0, 12).map((x) => kurz(x, 80)) });
+    // Pakete installieren braucht Netz; alles andere laeuft ohne Netz (wie bei den Agenten)
+    const netz = argv[0] === "npm" && ["install", "ci"].includes(argv[1]);
+    return sandbox.fuehreAus({ ordner: projektOrdner(tid, b.projekt), argv, netz, timeoutMs: Math.min(Number(b.timeoutSek) || 120, 900) * 1000 });
+  }
+  async function werkstattImport(tid, b, akteur) {
+    audit(tid, akteur, "werkstatt.git_import", { projekt: b.projekt, url: kurz(b.url, 200) });
+    return W.git_importieren.run({ ordner: projektOrdner(tid, b.projekt), engine: api, lauf: null }, { url: b.url, ordner: b.ordner });
+  }
+  function werkstattZip(tid, projekt, akteur) { const buf = zipOrdner(projektOrdner(tid, projekt), projekt); audit(tid, akteur, "werkstatt.export", { projekt, bytes: buf.length }); return buf; }
+
   /* ---------- Automationen: Agenten starten selbst (automationen.js) ---------- */
   const automationen = createAutomationen({ datei, liesJson, schreibJson, mandanten, mandantLaden, agentHolen, laufStarten, laufLaden, audit, melde, notaus: () => !!GLOBAL.notaus, jetzt, tickMs: opt.automationTickMs });
 
@@ -1332,6 +1398,8 @@ function createEngine(opt) {
     agentenLaden, agentHolen, agentSpeichern, agentLoeschen, agentEntwerfen,
     // Werkzeug-Fabrik
     _fabrik: fabrik, werkzeugeEigen: fabrik.liste,
+    // Werkstatt
+    werkstattProjekte, werkstattSchreiben, werkstattBefehl, werkstattImport, werkstattZip,
     // Automationen
     _automationen: automationen, automationenListe: automationen.liste, automationSetzen: automationen.setzen, automationLoeschen: automationen.loeschen,
     automationJetzt: (tid, id) => automationen.ausloesen(tid, id, "manuell", null),

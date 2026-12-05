@@ -175,6 +175,16 @@ function createHttp(engine, opt) {
       }
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/stopp$/)) && POST) return sende(res, 200, engine.stoppe(tid, x[1], A)), true;
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/freigabe$/)) && POST) return sende(res, 200, { lauf: engine.freigabeEntscheiden(tid, x[1], await lies(req), A) }), true;
+      // Werkstatt: Projektordner, Editor, Terminal (Sandbox), Git-Import, ZIP-Export
+      if (q === "/werkstatt" && !POST) return sende(res, 200, { projekte: engine.werkstattProjekte(tid), sandbox: engine.sandbox.info() }), true;
+      if (q === "/werkstatt/datei" && POST) return sende(res, 200, engine.werkstattSchreiben(tid, await lies(req, 3 * 1048576), A)), true;
+      if (q === "/werkstatt/befehl" && POST) return sende(res, 200, await engine.werkstattBefehl(tid, await lies(req), A)), true;
+      if (q === "/werkstatt/import" && POST) return sende(res, 200, await engine.werkstattImport(tid, await lies(req), A)), true;
+      if (q === "/werkstatt/zip" && !POST) {
+        const pj = String(url.searchParams.get("projekt") || ""); const buf = engine.werkstattZip(tid, pj, A);
+        res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="' + pj.replace(/[^a-z0-9_-]/g, "") + '.zip"', "Content-Length": buf.length, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+        res.end(buf); return true;
+      }
       // Automationen (Vollautomatik)
       if (q === "/automationen" && !POST) return sende(res, 200, { automationen: engine.automationenListe(tid) }), true;
       if (q === "/automationen" && POST) return sende(res, 200, engine.automationSetzen(tid, await lies(req), A)), true;
