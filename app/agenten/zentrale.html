@@ -152,7 +152,7 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 const BASIS = location.pathname.replace(/\/zentrale\/?$/, "");
 const API = BASIS + "/zentrale/api";
 let TOKEN = ""; try { TOKEN = localStorage.getItem("nx:zentrale:token") || ""; } catch (e) {}
-const S = { ich: null, katalog: null, mandanten: [], tid: "", seite: "uebersicht", daten: {}, laufId: "", agentId: "", projektId: "", wzName: "", timer: null, tab: "" };
+const S = { ich: null, katalog: null, mandanten: [], tid: "", seite: "uebersicht", daten: {}, laufId: "", agentId: "", projektId: "", wzName: "", wsProjekt: "", wsDatei: "", wsAusgabe: null, timer: null, tab: "" };
 try { const m = JSON.parse(localStorage.getItem("nx:zentrale:ui") || "{}"); if (m.tid) S.tid = m.tid; if (m.seite) S.seite = m.seite; } catch (e) {}
 const merkeUi = () => { try { localStorage.setItem("nx:zentrale:ui", JSON.stringify({ tid: S.tid, seite: S.seite })); } catch (e) {} };
 
@@ -219,7 +219,7 @@ function avatarSvg(av, name, groesse) {
 /* ================= Navigation ================= */
 const SEITEN = [
   ["uebersicht", "◈", "Übersicht"], ["agenten", "◉", "Agenten"], ["auftraege", "▶", "Aufträge"], ["freigaben", "✓", "Freigaben"],
-  ["projekte", "⬡", "Projekte"], ["automationen", "⟳", "Automationen"], ["werkzeuge", "⚒", "Werkzeuge"], ["office", "✉", "Office"], ["dateien", "▤", "Dateien"], ["kosten", "₣", "Kosten"], ["audit", "⛨", "Audit-Log"], ["einstellungen", "⚙", "Einstellungen"],
+  ["projekte", "⬡", "Projekte"], ["werkstatt", "⌨", "Werkstatt"], ["automationen", "⟳", "Automationen"], ["werkzeuge", "⚒", "Werkzeuge"], ["office", "✉", "Office"], ["dateien", "▤", "Dateien"], ["kosten", "₣", "Kosten"], ["audit", "⛨", "Audit-Log"], ["einstellungen", "⚙", "Einstellungen"],
 ];
 function nav() {
   const fr = (S.daten.uebersicht && S.daten.uebersicht.freigaben) || 0;
@@ -248,7 +248,12 @@ async function zeichne() {
   const notaus = S.ich.notaus ? `<div class="notaus"><b>⛔ NOTAUS AKTIV</b><span class="mut">Alle Agenten sind gestoppt, neue Aufträge gesperrt.</span>${S.ich.rolle === "admin" ? '<button class="knopf klein" id="notausAus" style="margin-left:auto">Notaus aufheben</button>' : ""}</div>` : "";
   root.innerHTML = `<div class="app">${nav()}<main>${notaus}${inhalt}</main></div>`;
   binde();
-  if (S.auto) S.timer = setTimeout(async () => { if (document.hidden) return zeichne(); try { await laden(); } catch (e) {} zeichne(); }, S.auto);
+  if (S.auto) S.timer = setTimeout(async function tick() {
+    // Nicht neu zeichnen, solange jemand tippt oder ungespeicherte Eingaben hat (sonst gehen sie verloren)
+    const a = document.activeElement;
+    if ((a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest("#root")) || S.ungespeichert) { S.timer = setTimeout(tick, S.auto); return; }
+    if (document.hidden) return zeichne(); try { await laden(); } catch (e) {} zeichne();
+  }, S.auto);
 }
 async function laden() {
   if (S.ich.rolle === "admin") S.mandanten = (await api("/mandanten")).mandanten;
@@ -392,6 +397,46 @@ async function laufDetail() {
   <div class="karte"><h3>Rechte in diesem Lauf</h3><div class="mut klein">Eingefroren beim Start · Autonomie ${l.autonomie}</div><table class="t" style="margin-top:8px"><tbody>${Object.entries(l.rechte).filter(([, v]) => v !== "aus").map(([k, v]) => `<tr><td class="mono klein">${esc(k)}</td><td class="klein">${esc(S.katalog.modi.find((m) => m.id === v).text)}</td></tr>`).join("")}</tbody></table>
   <h3 style="margin-top:18px">Dateien <button class="knopf klein" style="margin-left:auto" data-projekt="${esc(l.projekt)}">Öffnen</button></h3><div class="mut klein mono">Projekt: ${esc(l.projekt)}</div></div></div>`;
 }
+
+/* ---------- Werkstatt: Coder-Chat, Dateien, Editor, Terminal, Git-Import, ZIP ---------- */
+SEITE.werkstatt = async () => {
+  const { projekte, sandbox } = await mApi("/werkstatt");
+  if (S.wsProjekt && !projekte.some((p) => p.name === S.wsProjekt)) S.wsProjekt = "";
+  if (!S.wsProjekt && projekte.length) S.wsProjekt = projekte[0].name;
+  const pj = S.wsProjekt;
+  const agenten = ((S.daten.uebersicht && S.daten.uebersicht.agenten) || []);
+  let dateien = [], laeufe = [], inhalt = "";
+  if (pj) {
+    dateien = (await mApi("/dateien?projekt=" + encodeURIComponent(pj))).dateien;
+    laeufe = (await mApi("/laeufe")).laeufe.filter((l) => l.projekt === pj).slice(0, 6);
+    if (S.wsDatei) { try { inhalt = (await mApi("/datei?projekt=" + encodeURIComponent(pj) + "&pfad=" + encodeURIComponent(S.wsDatei))).inhalt; } catch (e) { S.wsDatei = ""; } }
+  }
+  S.auto = laeufe.some((l) => ["laeuft", "wartet"].includes(l.status)) ? 4000 : 0;
+  const ausg = S.wsAusgabe;
+  return kopf("Werkstatt", "Beschreibe, was gebaut werden soll. Dein Coding-Agent arbeitet im selben Projektordner wie du. Dateien, Terminal und Export siehst du hier.") +
+  `<div class="karte" style="margin-bottom:14px"><div class="zeile" style="flex-wrap:wrap;gap:10px;align-items:end">
+    <div style="flex:1 1 200px"><label class="f">Projekt</label><select class="e" id="wsWahl">${projekte.map((p) => `<option ${p.name === pj ? "selected" : ""}>${esc(p.name)}</option>`).join("") || "<option value=''>– noch keins –</option>"}</select></div>
+    <div style="flex:1 1 200px"><label class="f">Neues Projekt</label><input class="e mono" id="wsNeu" placeholder="meine-app"></div>
+    <button class="knopf" data-wsneu>Anlegen</button>${pj ? `<button class="knopf" data-wszip>⬇ ZIP-Export</button>` : ""}</div>
+    <div class="mut klein" style="margin-top:8px">Ausführung: ${esc(sandbox.isolation)}</div></div>
+  ${pj ? `<div class="karte" style="margin-bottom:14px;border-color:var(--lila)"><h3>💬 Auftrag an den Coding-Agenten</h3>
+    <div class="raster r2"><div><label class="f">Agent</label><select class="e" id="wsAgent">${agenten.map((g) => `<option value="${esc(g.id)}">${esc(g.name)} · ${esc(g.rolle)}</option>`).join("")}</select></div>
+      <div><label class="f">Zeitbudget</label><select class="e" id="wsStd"><option value="0.5">30 Minuten</option><option value="1" selected>1 Stunde</option><option value="3">3 Stunden</option></select></div></div>
+    <textarea class="e" id="wsAuftrag" rows="3" style="margin-top:8px" placeholder="Baue eine Notiz-App mit Startseite und REST-API, mit Tests. Danach builden und Vorschau bereitstellen."></textarea>
+    <div class="zeile" style="margin-top:8px"><button class="knopf pri" data-wsauftrag>▶ Loslegen</button></div>
+    ${laeufe.length ? `<div class="klein" style="margin-top:10px;display:flex;flex-direction:column;gap:6px">${laeufe.map((l) => `<div class="zeile" style="flex-wrap:wrap;gap:8px">${statusChip(l.status)}<span>${esc(l.agent)}: ${esc(l.ziel.slice(0, 90))}</span><button class="knopf klein" data-lauf="${esc(l.id)}">Protokoll${l.vorschau ? " &amp; Vorschau" : ""}</button></div>`).join("")}</div>` : ""}</div>
+  <div class="raster pjraster" style="margin-bottom:14px">
+    <div class="karte" style="min-width:0"><h3>${S.wsDatei ? "✎ " + esc(S.wsDatei) : "Editor"}</h3>
+      ${S.wsDatei ? `<textarea class="e mono" id="wsEditor" rows="18" spellcheck="false" style="white-space:pre;overflow:auto">${esc(inhalt)}</textarea><div class="zeile" style="margin-top:8px"><button class="knopf pri" data-wsspeichern>Speichern</button></div>`
+        : `<div class="mut">Datei rechts antippen zum Öffnen. Neue Datei: Pfad eingeben.</div><div class="zeile" style="margin-top:8px;gap:8px"><input class="e mono" id="wsNeuDatei" placeholder="src/index.html"><button class="knopf" data-wsneudatei>Öffnen</button></div>`}</div>
+    <div class="karte" style="min-width:0"><h3>Dateien</h3><div class="klein mono" style="display:flex;flex-direction:column;gap:2px;max-height:420px;overflow:auto">${dateien.map((f) => f.ordner ? `<div class="mut">${esc(f.pfad)}${f.ausgeblendet ? " (ausgeblendet)" : ""}</div>` : `<button class="knopf klein" style="justify-content:flex-start;text-align:left;overflow-wrap:anywhere" data-wsdatei="${esc(f.pfad)}">${esc(f.pfad)} <span class="mut">${Math.ceil((f.groesse || 0) / 1024)} KB</span></button>`).join("") || '<div class="mut">Leer.</div>'}</div></div></div>
+  <div class="karte" style="margin-bottom:14px"><h3>⌨ Terminal</h3><div class="mut klein">Läuft isoliert im Projektordner. Erlaubt: node, npm (install/test/run/init/ls/pack), python3, git, ls, cat. Nur „npm install“ hat Internet.</div>
+    <div class="zeile" style="margin-top:8px;gap:8px"><input class="e mono" id="wsBefehl" placeholder="npm test" style="flex:1"><button class="knopf pri" data-wsbefehl>Ausführen</button></div>
+    ${ausg && ausg.projekt === pj ? `<pre class="code" style="margin-top:10px;max-height:360px;overflow:auto;white-space:pre-wrap">$ ${esc(ausg.befehl)}\n${esc(ausg.stdout || "")}${ausg.stderr ? "\n" + esc(ausg.stderr) : ""}\n[Exit ${ausg.code} · ${ausg.dauerMs} ms]</pre>` : ""}</div>
+  <div class="karte"><h3>Git-Repository importieren</h3><div class="mut klein">Öffentliche Repositories von GitHub, GitLab, Codeberg oder Bitbucket weiterentwickeln.</div>
+    <div class="zeile" style="margin-top:8px;gap:8px;flex-wrap:wrap"><input class="e mono" id="wsGit" placeholder="https://github.com/user/projekt" style="flex:1 1 240px"><button class="knopf" data-wsgit>Importieren</button></div></div>`
+  : `<div class="karte leer">Lege oben ein Projekt an. Danach beschreibst du dem Coding-Agenten, was er bauen soll.</div>`}`;
+};
 
 /* ---------- Automationen (Vollautomatik) ---------- */
 const AU_ART = [["zeitplan", "Zeitplan (Uhrzeit, Wochentage)"], ["intervall", "Alle X Minuten"], ["mail", "Neue Nachricht im Posteingang"], ["webhook", "Webhook (andere Programme)"], ["telegram", "Telegram-Befehl /auto"]];
@@ -759,6 +804,8 @@ function binde() {
       if (t.id === "abmelden") { ev.preventDefault(); try { localStorage.removeItem("nx:zentrale:token"); } catch (e) {} location.reload(); return; }
       if (t.id === "notausAn") { if (confirm("NOTAUS: Alle Agenten aller Kunden sofort stoppen und neue Aufträge sperren?")) { await api("/notaus", { an: true }); await laden(); zeichne(); } return; }
       if (t.id === "notausAus") { await api("/notaus", { an: false }); await laden(); zeichne(); return; }
+      if (d.seite && S.ungespeichert && !confirm("Ungespeicherte Änderungen im Editor verwerfen?")) return;
+      if (d.seite) S.ungespeichert = false;
       if (d.seite) return geh(d.seite, { laufId: "", agentId: "", projektId: "", wzName: "", tab: "" });
       if (d.lauf) return geh("auftraege", { laufId: d.lauf });
       if (d.agent) return geh("agenten", { agentId: d.agent, tab: "" });
@@ -780,6 +827,30 @@ function binde() {
       if ("neuauftrag" in d) return neuerAuftrag(d.neuauftrag);
       if ("zurueck" in d) { ENTWURF = null; return geh(S.seite, { laufId: "", agentId: "", projektId: "", wzName: "" }); }
       if (d.wz) return geh("werkzeuge", { wzName: d.wz });
+      if ("wsneu" in d) {
+        const n = $("#wsNeu").value.trim().toLowerCase(); if (!/^[a-z0-9][a-z0-9_-]{1,40}$/.test(n)) return toast("Name: Kleinbuchstaben, Zahlen, - und _ (2–41 Zeichen)");
+        await mApi("/werkstatt/datei", { projekt: n, pfad: "README.md", inhalt: "# " + n + "\n" }); S.wsProjekt = n; S.wsDatei = ""; S.wsAusgabe = null; return zeichne();
+      }
+      if (d.wsdatei) { if (S.ungespeichert && !confirm("Ungespeicherte Änderungen verwerfen?")) return; S.ungespeichert = false; S.wsDatei = d.wsdatei; return zeichne(); }
+      if ("wsneudatei" in d) { const p = $("#wsNeuDatei").value.trim(); if (!p) return; S.wsDatei = p; await mApi("/werkstatt/datei", { projekt: S.wsProjekt, pfad: p, inhalt: "" }).catch(() => {}); return zeichne(); }
+      if ("wsspeichern" in d) { await mApi("/werkstatt/datei", { projekt: S.wsProjekt, pfad: S.wsDatei, inhalt: $("#wsEditor").value }); S.ungespeichert = false; toast("Gespeichert"); return; }
+      if ("wsbefehl" in d) {
+        const b = $("#wsBefehl").value.trim(); if (!b) return; t.disabled = true; t.textContent = "Läuft …";
+        try { const r = await mApi("/werkstatt/befehl", { projekt: S.wsProjekt, befehl: b }); S.wsAusgabe = Object.assign({ projekt: S.wsProjekt, befehl: b }, r); }
+        catch (e) { S.wsAusgabe = { projekt: S.wsProjekt, befehl: b, stdout: "", stderr: e.message, code: "–", dauerMs: 0 }; }
+        return zeichne();
+      }
+      if ("wsgit" in d) { const u = $("#wsGit").value.trim(); if (!u) return; t.disabled = true; t.textContent = "Importiere …"; try { const r = await mApi("/werkstatt/import", { projekt: S.wsProjekt, url: u }); toast(r.ok ? "Importiert nach " + r.ordner : "Fehlgeschlagen: " + String(r.stderr || "").slice(0, 120)); } finally { t.disabled = false; } return zeichne(); }
+      if ("wsauftrag" in d) {
+        const ziel = $("#wsAuftrag").value.trim(); if (ziel.length < 10) return toast("Beschreibe in mindestens einem Satz, was gebaut werden soll");
+        const r = await mApi("/laeufe", { agentId: $("#wsAgent").value, ziel, stunden: +$("#wsStd").value, projekt: S.wsProjekt }); toast("Agent legt los"); return zeichne();
+      }
+      if ("wszip" in d) {
+        const h = {}; if (TOKEN) h.Authorization = "Bearer " + TOKEN;
+        const r = await fetch(API + "/m/" + S.tid + "/werkstatt/zip?projekt=" + encodeURIComponent(S.wsProjekt), { headers: h, credentials: "same-origin" });
+        if (!r.ok) return toast("Export fehlgeschlagen");
+        const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = S.wsProjekt + ".zip"; a.click(); return;
+      }
       if ("auneu" in d) {
         const art = $("#auArt").value, aus = { art };
         if (art === "zeitplan") { aus.zeit = $("#auZeit").value; aus.tage = [...document.querySelectorAll("[data-autag]")].filter((x) => x.checked).map((x) => +x.dataset.autag); }
@@ -894,10 +965,12 @@ function binde() {
     if (d.wissen) ENTWURF.wissen[+d.wissen][d.wf] = t.value;
     if (d.limit) ENTWURF.limits[d.limit] = +t.value;
   };
+  root.oninput = (ev) => { if (ev.target.id === "wsEditor") S.ungespeichert = true; };
   root.onchange = async (ev) => {
     const t = ev.target, d = t.dataset;
     if (t.id === "tidwahl") { S.tid = t.value; merkeUi(); await laden(); return zeichne(); }
     if (t.id === "projektwahl") { S.projekt = t.value; return zeichne(); }
+    if (t.id === "wsWahl") { S.wsProjekt = t.value; S.wsDatei = ""; S.wsAusgabe = null; return zeichne(); }
     if (d.recht && ENTWURF) { ENTWURF.werkzeuge[d.recht] = t.value; }
     if (d.feld === "autonomie") zeichne();
   };
