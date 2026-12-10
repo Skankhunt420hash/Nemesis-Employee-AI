@@ -2,6 +2,9 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 10.12.2026: Fusionsplan
+- Neu: `docs/FUSION.md`, Gegenüberstellung von Nemesis-Employee-AI, OmniBrain, OpenHands, Open-Claw und Chat-Bot mit Übernahme-Reihenfolge F1–F10. Nur Dokumentation, kein Code geändert.
+
 ## 30.11.2026: Zentrale als Handy-App + robustere Worker-Installation
 - **Neu:** Die Zentrale ist als App installierbar (Web-App-Manifest `zentrale/app.webmanifest`, Symbol, Knopf „Als App installieren“). Öffnet ohne Browserleiste direkt die eigene Zentrale (Betreiber über den privaten Pfad, Kunden über `/zentrale`). Geprüft mit Chrome (Pixel 7): 0 Installations-Fehler.
 - **Fix:** Worker-Installation wartet bis 10 Minuten, wenn eine frische Cloud-VM gerade automatische Updates macht (statt abzubrechen). Auch als Oracle-Cloud-init-Skript nutzbar.
