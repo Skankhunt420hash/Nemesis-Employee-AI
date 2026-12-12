@@ -597,19 +597,43 @@ function createEngine(opt) {
   const datei = (tid, n) => path.join(mDir(tid), n);
 
   /* ---------- Audit (Hash-Kette) ---------- */
+  // Performance (Audit B1): Der letzte Hash bleibt im Speicher (mit Dateigroesse als Kontrolle).
+  // Nur wenn die Datei sich unerwartet geaendert hat, wird ihr ENDE gelesen, nie mehr die ganze Datei.
+  const auditKopf = new Map();   // Datei -> { h, groesse }
+  function letzteZeilen(f, n) {
+    let fd; try { fd = fs.openSync(f, "r"); } catch (e) { return []; }
+    try {
+      const groesse = fs.fstatSync(fd).size; let pos = groesse, rest = Buffer.alloc(0), zeilen = [];
+      while (pos > 0 && zeilen.length <= n) {
+        const len = Math.min(65536, pos); pos -= len;
+        const b = Buffer.alloc(len); fs.readSync(fd, b, 0, len, pos);
+        rest = Buffer.concat([b, rest]);
+        const teile = rest.toString("utf8").split("\n");
+        // erstes Stueck kann eine angeschnittene Zeile sein, ausser wir sind am Dateianfang
+        zeilen = (pos > 0 ? teile.slice(1) : teile).filter(Boolean);
+      }
+      return zeilen.slice(-n);
+    } finally { fs.closeSync(fd); }
+  }
   function audit(tid, akteur, aktion, details) {
     const f = datei(tid, "audit.jsonl");
-    let vorher = "0";
-    try { const s = fs.readFileSync(f, "utf8"); const z = s.trimEnd().split("\n").pop(); if (z) vorher = JSON.parse(z).h; } catch (e) {}
+    let groesse = 0; try { groesse = fs.statSync(f).size; } catch (e) {}
+    let k = auditKopf.get(f);
+    if (!k || k.groesse !== groesse) {
+      let h = "0"; if (groesse) { const z = letzteZeilen(f, 1)[0]; try { h = JSON.parse(z).h; } catch (e) { h = "0"; } }
+      k = { h, groesse };
+    }
+    const vorher = k.h;
     const e = { t: iso(), akteur: String(akteur), aktion: String(aktion), d: details || {}, v: vorher };
     e.h = sha(vorher + JSON.stringify({ t: e.t, akteur: e.akteur, aktion: e.aktion, d: e.d }));
     fs.mkdirSync(path.dirname(f), { recursive: true });
-    fs.appendFileSync(f, JSON.stringify(e) + "\n");
+    const zeile = JSON.stringify(e) + "\n";
+    fs.appendFileSync(f, zeile);
+    auditKopf.set(f, { h: e.h, groesse: groesse + Buffer.byteLength(zeile) });
     return e;
   }
   function auditLesen(tid, n) {
-    let z = []; try { z = fs.readFileSync(datei(tid, "audit.jsonl"), "utf8").trimEnd().split("\n").filter(Boolean); } catch (e) {}
-    return z.slice(-(n || 300)).map((x) => JSON.parse(x)).reverse();
+    return letzteZeilen(datei(tid, "audit.jsonl"), n || 300).map((x) => JSON.parse(x)).reverse();
   }
   function auditPruefen(tid) {
     let z = []; try { z = fs.readFileSync(datei(tid, "audit.jsonl"), "utf8").trimEnd().split("\n").filter(Boolean); } catch (e) {}
@@ -836,12 +860,24 @@ function createEngine(opt) {
   /* ---------- Laeufe ---------- */
   const laufDatei = (tid, id) => { if (!/^l[0-9a-f]{12}$/.test(id)) throw Object.assign(new Error("Ungueltige Lauf-ID"), { code: 400 }); return datei(tid, "laeufe/" + id + ".json"); };
   const laufLaden = (tid, id) => { const l = liesJson(laufDatei(tid, id), null); if (!l) throw Object.assign(new Error("Lauf nicht gefunden"), { code: 404 }); return l; };
-  const laufSpeichern = (l) => schreibJson(laufDatei(l.mandant, l.id), l);
+  const laufSpeichern = (l) => { const f = laufDatei(l.mandant, l.id); schreibJson(f, l); laufKurzCache.delete(f); };
   const projektOrdner = (tid, projekt) => { const p = String(projekt); if (!/^[a-z0-9][a-z0-9_-]{1,40}$/.test(p)) throw new Error("Ungueltiger Projektname"); const d = path.join(mDir(tid), "projekte", p); fs.mkdirSync(d, { recursive: true }); return fs.realpathSync(d); };
   function laufKurz(l) { return { id: l.id, agent: l.agentName, agentId: l.agentId, ziel: kurz(l.ziel, 200), status: l.status, erstellt: l.erstellt, ende: l.ende || null, schritte: l.zaehler.schritte, werkzeuge: l.zaehler.werkzeuge, llm: l.zaehler.llm, projekt: l.projekt, eltern: l.eltern || null, wartetAuf: l.freigabe ? l.freigabe.werkzeug : null, weiterAb: l.status === "wartet_kontingent" ? l.weiterAb : null, ergebnis: kurz(l.ergebnis || "", 300), vorschau: !!l.vorschau }; }
+  // Performance (Laufliste B2): Kurzform pro Datei im Speicher; neu gelesen wird nur, was sich geaendert hat (Zeit + Groesse).
+  const laufKurzCache = new Map();   // Datei -> { mt, gr, k }
   function laeufeListe(tid) {
-    let f = []; try { f = fs.readdirSync(datei(tid, "laeufe")).filter((x) => /^l[0-9a-f]{12}\.json$/.test(x)); } catch (e) {}
-    return f.map((x) => liesJson(datei(tid, "laeufe/" + x), null)).filter(Boolean).sort((a, b) => (a.erstellt < b.erstellt ? 1 : -1)).map(laufKurz);
+    const d = datei(tid, "laeufe");
+    let f = []; try { f = fs.readdirSync(d).filter((x) => /^l[0-9a-f]{12}\.json$/.test(x)); } catch (e) {}
+    const out = [];
+    for (const x of f) {
+      const p = path.join(d, x); let st; try { st = fs.statSync(p); } catch (e) { continue; }
+      const c = laufKurzCache.get(p);
+      if (c && c.mt === st.mtimeMs && c.gr === st.size) { out.push(c.k); continue; }
+      const l = liesJson(p, null); if (!l) continue;
+      const k = laufKurz(l); laufKurzCache.set(p, { mt: st.mtimeMs, gr: st.size, k }); out.push(k);
+    }
+    if (laufKurzCache.size > 50000) laufKurzCache.clear();
+    return out.sort((a, b) => (a.erstellt < b.erstellt ? 1 : -1));
   }
   function log(l, typ, x) { l.log.push(Object.assign({ t: iso(), typ }, x)); if (l.log.length > 1500) l.log = l.log.slice(-1500); }
 
