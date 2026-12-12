@@ -310,6 +310,7 @@ function smtpSenden(cfg, mail) {
 }
 
 const { tresor } = require("./tresor.js");
+const G2 = require("./gedaechtnis.js");
 
 /* ---------------------------------------------------------------------
    Werkzeuge. art: lesen | schreiben | ausfuehren | destruktiv | extern
@@ -378,13 +379,26 @@ werkzeug("web_lesen", { art: "lesen", kategorie: "Recherche", liestFremdes: true
 
 werkzeug("wissen_suchen", { art: "lesen", kategorie: "Gedaechtnis", text: "Durchsucht die Wissensbasis des Agenten.", args: '{"frage":"Oeffnungszeiten"}',
   run: (c, a) => {
+    if (c.mandant.politik && c.mandant.politik.gedaechtnis2) {
+      const alle = c.agent.wissen || [], ok = alle.filter((k) => !G2.istSensibel(k.titel + "\n" + k.text));
+      const treffer = G2.suche(ok, a.frage, (k) => ({ titel: k.titel, text: k.text }), 5).map((x) => ({ titel: x.e.titel, text: kurz(x.e.text, 2000) }));
+      return alle.length > ok.length ? { treffer, ausgeblendet: (alle.length - ok.length) + " Eintrag/Eintraege mit sensiblen Daten werden nie an das Modell gegeben" } : { treffer };
+    }
     const w = String(a.frage || "").toLowerCase().split(/\W+/).filter((x) => x.length > 2);
     const treffer = (c.agent.wissen || []).map((k) => ({ k, s: w.reduce((n, x) => n + (String(k.titel + " " + k.text).toLowerCase().includes(x) ? 1 : 0), 0) }))
       .filter((x) => x.s > 0).sort((a2, b) => b.s - a2.s).slice(0, 5).map((x) => ({ titel: x.k.titel, text: kurz(x.k.text, 2000) }));
     return { treffer };
   } });
 werkzeug("gedaechtnis_merken", { art: "schreiben", kategorie: "Gedaechtnis", text: "Merkt sich eine Erkenntnis dauerhaft (fuer kuenftige Auftraege).", args: '{"notiz":"Kunde bevorzugt Du-Form"}',
-  run: (c, a) => { const t = kurz(a.notiz, 500); if (!t) throw new Error("notiz fehlt"); c.engine._gedaechtnis(c.mandant.id, c.agent.id, t, c.lauf.id); return { gemerkt: t }; } });
+  run: (c, a) => {
+    const t = kurz(a.notiz, 500); if (!t) throw new Error("notiz fehlt");
+    if (c.mandant.politik && c.mandant.politik.gedaechtnis2) {
+      if (G2.istSensibel(t)) { c.engine.audit(c.mandant.id, "agent:" + c.agent.id, "gedaechtnis.sensibel_abgelehnt", { lauf: c.lauf.id }); return { gemerkt: false, grund: "Enthaelt sensible Daten (Passwort, Schluessel, Konto- oder Kartennummer). Solche Daten werden nie gespeichert." }; }
+      c.engine._gedaechtnis(c.mandant.id, c.agent.id, t, c.lauf.id, false);
+      return { gemerkt: t, vorschlag: true, hinweis: "Als Vorschlag gespeichert. Wird erst genutzt, wenn ein Mensch ihn bestaetigt." };
+    }
+    c.engine._gedaechtnis(c.mandant.id, c.agent.id, t, c.lauf.id); return { gemerkt: t };
+  } });
 
 werkzeug("aufgaben_liste", { art: "lesen", kategorie: "Office", text: "Zeigt die Aufgabenliste.", args: '{"status":"offen|erledigt|alle"}',
   run: (c, a) => { const o = c.engine._office(c.mandant.id); const s = a.status || "offen"; return { aufgaben: o.aufgaben.filter((x) => s === "alle" || x.status === s).slice(-100) }; } });
@@ -593,7 +607,7 @@ function createEngine(opt) {
     const token = "nxm_" + crypto.randomBytes(24).toString("base64url");
     const m = {
       id, name, branche: kurz(cfg.branche || "", 60), kontakt: kurz(cfg.kontakt || "", 120), erstellt: iso(), tokenHash: sha(token),
-      politik: { externAutonom: false, demo: cfg.demo !== false, fremdRahmen: false },
+      politik: { externAutonom: false, demo: cfg.demo !== false, fremdRahmen: false, gedaechtnis2: false },
       limits: Object.assign({ llmProTag: 400, werkzeugeProTag: 2000, maxParallel: 2, maxStunden: 12, kostenProTagChf: 5 }, cfg.limits || {}),
       verbrauch: { tag: iso().slice(0, 10), llm: 0, werkzeuge: 0, tokens: 0, kostenChf: 0 },
       smtp: null, gestoppt: false,
@@ -617,7 +631,7 @@ function createEngine(opt) {
   function mandantEinstellungen(tid, b, akteur) {
     const m = mandantLaden(tid);
     if (b.limits && typeof b.limits === "object") for (const k of ["llmProTag", "werkzeugeProTag", "maxParallel", "maxStunden", "kostenProTagChf"]) if (b.limits[k] != null && isFinite(+b.limits[k])) m.limits[k] = Math.max(0, +b.limits[k]);
-    if (b.politik && typeof b.politik === "object") { if ("externAutonom" in b.politik) m.politik.externAutonom = !!b.politik.externAutonom; if ("demo" in b.politik) m.politik.demo = !!b.politik.demo; if ("fremdRahmen" in b.politik) m.politik.fremdRahmen = !!b.politik.fremdRahmen; }
+    if (b.politik && typeof b.politik === "object") { if ("externAutonom" in b.politik) m.politik.externAutonom = !!b.politik.externAutonom; if ("demo" in b.politik) m.politik.demo = !!b.politik.demo; if ("fremdRahmen" in b.politik) m.politik.fremdRahmen = !!b.politik.fremdRahmen; if ("gedaechtnis2" in b.politik) m.politik.gedaechtnis2 = !!b.politik.gedaechtnis2; }
     if (b.name) m.name = kurz(b.name, 80);
     mandantSpeichern(m); audit(tid, akteur, "mandant.einstellungen", { limits: m.limits, politik: m.politik });
     return mandantOeffentlich(m);
@@ -719,10 +733,47 @@ function createEngine(opt) {
     schreibJson(datei(tid, "agenten.json"), l.filter((x) => x.id !== id)); audit(tid, akteur, "agent.geloescht", { agent: id, name: a.name });
     return { geloescht: id };
   }
-  function _gedaechtnis(tid, aid, text, laufId) {
+  function _gedaechtnis(tid, aid, text, laufId, bestaetigt) {
     const l = agentenLaden(tid); const a = l.find((x) => x.id === aid); if (!a) return;
-    a.gedaechtnis = (a.gedaechtnis || []).concat([{ t: iso(), text, lauf: laufId }]).slice(-100);
+    const g = { id: neueId("g"), t: iso(), text, lauf: laufId, quelle: "agent" };
+    if (bestaetigt === false) g.bestaetigt = false; // Gedaechtnis 2.0: Vorschlag; ohne Feld = bisheriges Verhalten
+    a.gedaechtnis = (a.gedaechtnis || []).concat([g]).slice(-100);
     schreibJson(datei(tid, "agenten.json"), l);
+  }
+  /* Gedaechtnis 2.0: Verwaltung nur ueber die menschliche API (nie durch ein Werkzeug) */
+  function gedaechtnisAgent(tid, aid) {
+    const l = agentenLaden(tid); const a = l.find((x) => x.id === aid); if (!a) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 });
+    let neu = false; a.gedaechtnis = (a.gedaechtnis || []).map((g) => { if (!g.id || typeof g.bestaetigt !== "boolean") neu = true; return G2.eintragNormal(g, neueId); });
+    if (neu) schreibJson(datei(tid, "agenten.json"), l);
+    return { l, a };
+  }
+  function gedaechtnisListe(tid, aid) {
+    const { a } = gedaechtnisAgent(tid, aid);
+    return { agent: a.id, aktiv: !!mandantLaden(tid).politik.gedaechtnis2, eintraege: a.gedaechtnis.slice().reverse(),
+      wissenSensibel: (a.wissen || []).filter((k) => G2.istSensibel(k.titel + "\n" + k.text)).map((k) => k.id) };
+  }
+  function gedaechtnisAendern(tid, aid, gid, b, akteur) {
+    const { l, a } = gedaechtnisAgent(tid, aid);
+    const g = a.gedaechtnis.find((x) => x.id === gid); if (!g) throw Object.assign(new Error("Eintrag nicht gefunden"), { code: 404 });
+    if (b.text != null) { const t = kurz(String(b.text).trim(), 500); if (!t) throw Object.assign(new Error("Text fehlt"), { code: 400 }); g.text = t; }
+    if (b.bestaetigt != null) g.bestaetigt = !!b.bestaetigt;
+    g.sensibel = G2.istSensibel(g.text); g.geaendert = iso();
+    schreibJson(datei(tid, "agenten.json"), l);
+    audit(tid, akteur, "gedaechtnis.geaendert", { agent: aid, eintrag: gid, bestaetigt: g.bestaetigt, sensibel: g.sensibel, textGeaendert: b.text != null });
+    return g;
+  }
+  function gedaechtnisLoeschen(tid, aid, gid, akteur) {
+    const { l, a } = gedaechtnisAgent(tid, aid);
+    if (!a.gedaechtnis.some((x) => x.id === gid)) throw Object.assign(new Error("Eintrag nicht gefunden"), { code: 404 });
+    a.gedaechtnis = a.gedaechtnis.filter((x) => x.id !== gid);
+    schreibJson(datei(tid, "agenten.json"), l);
+    audit(tid, akteur, "gedaechtnis.geloescht", { agent: aid, eintrag: gid });
+    return { geloescht: gid };
+  }
+  function gedaechtnisExport(tid, aid, akteur) {
+    const { a } = gedaechtnisAgent(tid, aid);
+    audit(tid, akteur, "gedaechtnis.exportiert", { agent: aid });
+    return { format: "nemesis-gedaechtnis-1", exportiert: iso(), agent: { id: a.id, name: a.name }, gedaechtnis: a.gedaechtnis, wissen: a.wissen || [] };
   }
   function _statistik(tid, aid, f) { const l = agentenLaden(tid); const a = l.find((x) => x.id === aid); if (!a) return; a.statistik = a.statistik || { laeufe: 0, erfolgreich: 0, werkzeuge: 0 }; f(a.statistik); schreibJson(datei(tid, "agenten.json"), l); }
 
@@ -885,7 +936,9 @@ function createEngine(opt) {
       "Du bist " + a.name + ", " + a.rolle + (a.fachgebiet ? " (Fachgebiet: " + a.fachgebiet + ")" : "") + " bei " + m.name + ".",
       p.ton || p.stil || p.antrieb ? "Persoenlichkeit: " + [p.ton, p.stil, (p.eigenschaften || []).join(", "), p.antrieb ? "Antrieb: " + p.antrieb : ""].filter(Boolean).join("; ") + "." : "",
       a.anweisungen ? "Zusaetzliche Anweisungen des Betreibers:\n" + a.anweisungen : "",
-      (a.gedaechtnis || []).length ? "Dein Gedaechtnis (fruehere Erkenntnisse):\n" + a.gedaechtnis.slice(-15).map((g) => "- " + g.text).join("\n") : "",
+      m && m.politik && m.politik.gedaechtnis2
+        ? ((gk) => gk.length ? "Dein Gedaechtnis (bestaetigte fruehere Erkenntnisse, passend zum Auftrag zuerst):\n" + gk.map((g) => "- " + g.text).join("\n") : "")(G2.kontext(a.gedaechtnis, l.ziel, 15))
+        : ((gl) => gl.length ? "Dein Gedaechtnis (fruehere Erkenntnisse):\n" + gl.slice(-15).map((g) => "- " + g.text).join("\n") : "")((a.gedaechtnis || []).filter((g) => g.bestaetigt !== false)),
       "Du arbeitest selbststaendig an einem Auftrag, Schritt fuer Schritt, mit echten Werkzeugen. Jedes Werkzeug wird wirklich ausgefuehrt; du bekommst das echte Ergebnis.",
       "Deine Werkzeuge:\n" + (liste || "(keine)"),
       "Regeln:",
@@ -1315,7 +1368,7 @@ function createEngine(opt) {
     dokumentLesen: (tid, rel) => fs.readFileSync(sichererPfad(path.join(mDir(tid), "dokumente"), rel), "utf8"),
     vorschauDatei,
     // intern fuer Werkzeuge
-    _office, _officeAendern, _entwurfSenden, _gedaechtnis, _delegieren, _mandantDir: mDir,
+    _office, _officeAendern, _entwurfSenden, _gedaechtnis, gedaechtnisListe, gedaechtnisAendern, gedaechtnisLoeschen, gedaechtnisExport, _delegieren, _mandantDir: mDir,
     openclaw, openclawSetzen, openclawInfo, openclawStatus, selbstheilung, gesundheit,
     VORLAGEN, MODI, MODUS_TEXT, ARTEN, AUTONOMIE,
     werkzeugKatalog: () => Object.values(werkzeuge).map((w) => ({ braucht: w.braucht || null, name: w.name, art: w.art, kategorie: w.kategorie, text: w.text, liestFremdes: !!w.liestFremdes, immerFreigabe: !!w.immerFreigabe, timeoutSek: Math.round(w.timeoutMs / 1000) })),

@@ -152,6 +152,11 @@ function createHttp(engine, opt) {
       if (q === "/agenten" && !POST) return sende(res, 200, { agenten: engine.agentenLaden(tid) }), true;
       if (q === "/agenten" && POST) return sende(res, 200, { agent: engine.agentSpeichern(tid, await lies(req, 2 * 1048576), A) }), true;
       if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/loeschen$/)) && POST) return sende(res, 200, engine.agentLoeschen(tid, x[1], A)), true;
+      // Gedaechtnis 2.0 (Fusion F2): nur Menschen (Betreiber/Kunde) bestaetigen, aendern, loeschen
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/gedaechtnis$/)) && !POST) return sende(res, 200, engine.gedaechtnisListe(tid, x[1])), true;
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/gedaechtnis\/export$/)) && !POST) return sende(res, 200, engine.gedaechtnisExport(tid, x[1], A)), true;
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/gedaechtnis\/(g[0-9a-f]{12})$/)) && POST) return sende(res, 200, { eintrag: engine.gedaechtnisAendern(tid, x[1], x[2], await lies(req, 64 * 1024), A) }), true;
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/gedaechtnis\/(g[0-9a-f]{12})\/loeschen$/)) && POST) return sende(res, 200, engine.gedaechtnisLoeschen(tid, x[1], x[2], A)), true;
       if (q === "/laeufe" && !POST) return sende(res, 200, { laeufe: engine.laeufeListe(tid) }), true;
       if (q === "/laeufe" && POST) return sende(res, 200, { lauf: engine.laufStarten(tid, await lies(req), A) }), true;
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})$/)) && !POST) {

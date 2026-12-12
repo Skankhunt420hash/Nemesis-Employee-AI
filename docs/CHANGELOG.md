@@ -2,6 +2,13 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 12.12.2026: Fusion F2, Gedächtnis 2.0
+- Neu: `app/agenten/gedaechtnis.js` (Regeln aus OmniBrain `src/memory.ts`, neu geschrieben ohne Datenbank; OmniBrain unverändert): Erkennung sensibler Daten, gewichtete Suche, Prompt-Kontext.
+- Engine: mit `politik.gedaechtnis2` (Standard **aus**) ist Gelerntes ein Vorschlag bis zur Bestätigung, sensible Notizen werden abgelehnt, sensibles Wissen wird nie ans Modell gegeben, Gedächtnis im Prompt passend zum Auftrag sortiert.
+- API: `GET /m/<kunde>/agenten/<id>/gedaechtnis`, `…/export`, `POST …/gedaechtnis/<eintrag>` (bestätigen/ändern), `POST …/<eintrag>/loeschen`.
+- Zentrale: Agent › Wissen & Gedächtnis mit Bestätigen/Zurücknehmen/Löschen/Export und Kennzeichnung sensibel; Schalter in Einstellungen › Betrieb.
+- Tests: `tests/gedaechtnis.test.js` (7).
+
 ## 12.12.2026: Fusion F1, Fremddaten-Rahmen
 - Engine: Werkzeugergebnisse optional als `<fremddaten>` eingerahmt (Idee aus OmniBrain, nach CommonJS übertragen; OmniBrain selbst unverändert). Verdächtige Inhalte → Protokoll, Audit, Freigabepflicht für Löschen/Aussen-Aktionen.
 - Standard **aus**; Betreiber schaltet pro Kunde unter Einstellungen › Betrieb ein (`politik.fremdRahmen`).

@@ -78,7 +78,7 @@ Jeder Schritt ist **standardmäßig aus**, einzeln abschaltbar, hat eigene Tests
 | Schritt | Hier vollständig baubar und testbar? | Was davon hängt an etwas Externem |
 |---|---|---|
 | F1 Fremddaten-Rahmen | ✅ ja, **erledigt** | nichts |
-| F2 Gedächtnis | ✅ ja | nichts |
+| F2 Gedächtnis | ✅ ja, **erledigt** | nichts |
 | F3 Missionen | ✅ ja (Modell vorgeskriptet, wie die bestehenden Engine-Tests) | Qualität der Pläne mit einem echten Gratis-Modell: braucht Gratis-Schlüssel |
 | F4 Rollen-Vorlagen | ✅ ja | wie F3 |
 | F5 GitHub | ✅ ja gegen lokales Git und nachgebildete GitHub-API | echter Push/PR: braucht GitHub-Token des Betreibers |
