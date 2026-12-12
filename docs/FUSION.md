@@ -67,7 +67,25 @@ Jeder Schritt ist **standardmäßig aus**, einzeln abschaltbar, hat eigene Tests
 - Die Übertragung TypeScript → JavaScript ist Neuschreiben. Die OmniBrain-Tests müssen ebenfalls übertragen werden.
 - OmniBrain als eigenständige App bleibt unberührt. Es läuft weiter, bis der Betreiber entscheidet, es abzuschalten.
 
-## 5. Offene Entscheidungen für den Betreiber
-1. Bestätigung der Reihenfolge F1–F10 (oder andere Prioritäten).
-2. Ob OmniBrain nach der Fusion weiterlaufen oder abgeschaltet werden soll.
-3. Ob die zwei leeren Repositories (Open-Claw, Chat-Bot) für etwas genutzt oder ignoriert werden sollen.
+## 5. Entscheidungen des Betreibers (12.12.2026)
+1. Reihenfolge F1–F10 bestätigt, **mit Bedingung: nur bauen, was sicher gebaut werden kann.**
+2. **OmniBrain wird nicht angefasst** und bleibt eine eigene App. Aus OmniBrain wird nur gelesen; übernommen werden Ideen, die in Nemesis neu geschrieben werden.
+3. Die zwei leeren Repositories dürfen genutzt werden, müssen aber nicht. Stand: nicht genutzt (es gibt keinen Bedarf).
+
+## 6. Baubarkeit (ehrliche Einschätzung)
+„Gebaut“ heisst hier: Code fertig, in `npm test` automatisch getestet, ohne Bezahl-API. „Echt bewiesen“ heisst zusätzlich: mit einem echten KI-Modell oder Dienst gelaufen.
+
+| Schritt | Hier vollständig baubar und testbar? | Was davon hängt an etwas Externem |
+|---|---|---|
+| F1 Fremddaten-Rahmen | ✅ ja, **erledigt** | nichts |
+| F2 Gedächtnis | ✅ ja | nichts |
+| F3 Missionen | ✅ ja (Modell vorgeskriptet, wie die bestehenden Engine-Tests) | Qualität der Pläne mit einem echten Gratis-Modell: braucht Gratis-Schlüssel |
+| F4 Rollen-Vorlagen | ✅ ja | wie F3 |
+| F5 GitHub | ✅ ja gegen lokales Git und nachgebildete GitHub-API | echter Push/PR: braucht GitHub-Token des Betreibers |
+| F6 Modellwahl | ✅ ja | – |
+| F7 Arena / Forge | ✅ Mechanik ja | sinnvolle Antworten: mindestens 2 echte Gratis-Modelle (Gratis-Schlüssel) |
+| F8 Bewertungen | ✅ ja | – |
+| F9 Model Store (Ollama) | 🟡 Code ja, gegen nachgebildete Ollama-API | echter Download: Ollama auf dem Worker |
+| F10 Diagnose/Backup | ✅ ja | – |
+
+Fazit: Alle zehn Schritte lassen sich bauen und automatisch testen. **Nicht** garantierbar ist, wie gut die Agenten mit einem echten Gratis-Modell arbeiten, solange kein Gratis-Schlüssel verbunden ist (offener Blocker seit Phase 2). Das wird pro Schritt als 🧪A (automatisch getestet) und nicht als 🌐E ausgewiesen.

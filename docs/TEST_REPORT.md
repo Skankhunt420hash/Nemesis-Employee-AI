@@ -1,6 +1,8 @@
 # Testbericht (tatsächliche Ergebnisse)
 
-**Letzter Lauf: 28.11.2026 (Worker-Verbindung).** `npm test`: **76 bestanden, 0 fehlgeschlagen, 5 übersprungen** (ohne `NX_ECHT_*`, `dockerd` und Playwright in diesem Lauf). `worker.test.js` zusätzlich mit `NX_ECHT_OPENHANDS_URL/KEY` gegen den echten Agent Server 1.64.0: 6/6.
+**Letzter Lauf: 12.12.2026 (Fusion F1, Fremddaten-Rahmen).** `npm test`: **81 bestanden, 0 fehlgeschlagen, 5 übersprungen** (86 Tests; übersprungen: 2 ECHT-Tests ohne `NX_ECHT_*`, Sandbox-Tests ohne `dockerd`). Zusätzlich manuell: Einstellungen-Seite bei 375 px (Playwright, Chromium): Schalter „Fremddaten-Rahmen“ an/aus funktioniert, `scrollWidth` 375, keine JS-Fehler.
+
+Vorheriger Lauf: 28.11.2026 (Worker-Verbindung): 76 bestanden, 5 übersprungen. `worker.test.js` zusätzlich mit `NX_ECHT_OPENHANDS_URL/KEY` gegen den echten Agent Server 1.64.0: 6/6.
 
 Vorheriger Lauf: 24.11.2026 (nach Phase 2), 71 bestanden, 0 übersprungen (≈55 s).
 Umgebung: Node 22.23.5, Docker 29 (Image `node:22`), echter OpenHands Agent Server 1.64.0 (lokal), echtes OmniRoute 3.8.54 (headless, lokal).
@@ -18,6 +20,7 @@ Kennzeichnung: **E** = gegen einen echten externen Dienst · **P** = echter eige
 | `mobil.test.js` | 1 | P | iPhone 13: alle 14 Seiten über „Mehr“ angetippt, Layout exakt 390 px (kein Herauszoomen), keine JS-Fehler |
 | `start-stack.test.js` | 3 | P | Server wie vom Installer aufgebaut (nemesis-sync + Patches) startet als eigener Prozess ohne Fehler im Log; Lab, Zentrale, Modelle, Betriebe, Schloss, Integrationen (standardmäßig aus), Systemstatus; kein Absturz ohne Modell-Schlüssel |
 | `integrationen.test.js` | 9 | E, V, P | URL-Regel; Verwaltung (Verschlüsselung, Persistenz, An/Aus); OpenHands/OmniRoute/OpenClaw-Vertrag (ok, offen = Fehler, falscher Schlüssel = Warnung, Dienst aus = verständlicher Fehler, Preisklassen); OpenClaw-Konfiguration aus einer Quelle inkl. Migration; Selbstheilung; **ECHT OpenHands** (Version 1.64.0, 33 Werkzeuge, Schutz 401, Anmeldung 200); **ECHT OmniRoute** (Health, 247 Modelle mit Preisen, falscher Schlüssel erkannt) |
+| `fremdrahmen.test.js` | 5 | S, P | Fusion F1: Rahmen nicht von innen schliessbar, Quelle bereinigt; Injektions-Muster (7 positiv, 5 negativ); Standard aus = Nachrichten unverändert; an = Ergebnis eingerahmt + Regel im Systemprompt, kein Fehlalarm; präparierte `NOTES.md` → Verdacht in Protokoll und Audit, autonomes Löschen braucht danach Freigabe, Ablehnung → Datei bleibt |
 | `engine.test.js` | 18 | S, P | Rechte-Matrix; echte Dateien; gesperrte Werkzeuge; Pfad-Ausbruch; Freigaben; Prompt-Injection-Sperre; Delegation (Rechte-Schnittmenge); Stopp < 3 s; Notaus; Audit-Hash-Kette; Tresor; Mandanten-Token; SSRF; SMTP gegen lokalen Server; **Coiffeur-Website in Docker** (Build, Testfehler, Korrektur, Tests grün, Git, Vorschau); Sandbox (kein Netz, Zeitlimit, Befehls-Freigabeliste, Host unsichtbar); Kontingent-Pause und Fortsetzung |
 | `modelle.test.js` | 10 | V, P | Kosten-Gate; Rate-Limits; Preis-Verifikation; über den echten Rotator mit gezählten HTTP-Aufrufen: Gratis-Aufruf, Rotation bei 429, **0 OpenAI-Aufrufe** bei erschöpftem Gratis-Kontingent trotz Schlüssel, Bezahlmodell ohne Freigabe 403, mit Freigabe nur bei ausdrücklicher Wahl; Kunden-Chat ohne Claude; Admin-API nur für den Betreiber; seit Phase 2: FREE MODE sperrt Bezahlmodelle auch mit Freigabe, PREMIUM nur mit Bestätigung |
 | `openclaw.test.js` | 3 | V | Adapter-Vertrag; Browser nur freigeschaltet, Profil erzwungen, interne URLs gesperrt, Handeln braucht Freigabe; Computer-Auftrag braucht immer Freigabe |

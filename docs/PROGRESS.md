@@ -68,7 +68,9 @@ Erfolgskriterien Phase 2:
 | 4-GB-Server | OpenHands/OpenClaw nicht auf dem Server | Oracle-Worker (DEPLOYMENT 2a), auf echter VM noch nicht getestet |
 
 ## Nächster Schritt (für eine neue Sitzung)
-- **Fusion der Projekte (10.12.2026):** Gegenüberstellung in [FUSION.md](FUSION.md). Nach Bestätigung der Reihenfolge durch den Betreiber mit Schritt F1 beginnen (Prompt-Injection-Rahmen für Werkzeugergebnisse).
+- **Fusion der Projekte:** Plan in [FUSION.md](FUSION.md), Reihenfolge F1–F10 vom Betreiber bestätigt (12.12.2026). **OmniBrain nicht anfassen** (bleibt eigene App, nur lesen). Bedingung des Betreibers: nur bauen, was sicher gebaut werden kann (siehe FUSION.md, Abschnitt Baubarkeit).
+  - F1 Fremddaten-Rahmen: ✅ 🧪A (12.12.2026), Standard aus.
+  - **Als Nächstes: F2 Gedächtnis 2.0** (`app/agenten/gedaechtnis.js`): Erkennung sensibler Daten (Muster aus OmniBrain `src/memory.ts` `SENSITIVE`), Agentenwissen erst nach Bestätigung, Suche mit Wortgewichtung über JSON, Export; im Systemprompt nur bestätigte, nicht sensible Einträge. Standard aus, Tests zuerst.
 0. Nach dem nächsten Installer-Lauf: Gast-Chat-Link von aussen öffnen (Sperre-Fix prüfen). Sobald der Betreiber die Oracle-VM hat: Befehl ausführen lassen, Ergebnis (ARM!) in TEST_REPORT eintragen.
 1. **Phase 2 abschließen:** Einen offiziellen Gratis-Anbieter verbinden (Schlüssel z.B. Groq/Gemini/OpenRouter in Lab → KI-Schlüssel, oder in OmniRoute), dann in der Zentrale unter Modell-Bibliothek „Testen“ drücken. Bei Erfolg Phase 2 → COMPLETED.
 2. **Phase 3: OpenHands Engine.** Adapter `integrationen/openhands.js` erweitern um (alle Endpunkte stehen in `docs/integrationen/openhands-endpunkte.md`):

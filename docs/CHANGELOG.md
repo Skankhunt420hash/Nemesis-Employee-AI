@@ -2,6 +2,12 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 12.12.2026: Fusion F1, Fremddaten-Rahmen
+- Engine: Werkzeugergebnisse optional als `<fremddaten>` eingerahmt (Idee aus OmniBrain, nach CommonJS übertragen; OmniBrain selbst unverändert). Verdächtige Inhalte → Protokoll, Audit, Freigabepflicht für Löschen/Aussen-Aktionen.
+- Standard **aus**; Betreiber schaltet pro Kunde unter Einstellungen › Betrieb ein (`politik.fremdRahmen`).
+- Zentrale: Protokolltyp „Verdacht auf Prompt-Injection“, Schalter in den Einstellungen.
+- Tests: `tests/fremdrahmen.test.js` (5).
+
 ## 10.12.2026: Fusionsplan
 - Neu: `docs/FUSION.md`, Gegenüberstellung von Nemesis-Employee-AI, OmniBrain, OpenHands, Open-Claw und Chat-Bot mit Übernahme-Reihenfolge F1–F10. Nur Dokumentation, kein Code geändert.
 
