@@ -313,7 +313,7 @@ async function studio() {
   const E = ENTWURF, tab = S.tab || "identitaet";
   const alle = (await mApi("/agenten")).agenten.filter((x) => x.id !== E.id);
   const farben = ["#22E0FF", "#FF2D78", "#FFD23F", "#3DDC97", "#A78BFA", "#FF8A3D", "#E5E7EB"];
-  const tabs = [["identitaet", "Identität"], ["aussehen", "Avatar"], ["rechte", "Werkzeuge & Rechte"], ["wissen", "Wissen & Gedächtnis"], ["team", "Team & Limits"]];
+  const tabs = [["identitaet", "Identität"], ["aussehen", "Avatar"], ["rechte", "Werkzeuge & Rechte"], ["wissen", "Wissen & Gedächtnis"], ["team", "Team & Limits"], ["mandat", "Mandat & Training"]];
   let body = "";
   if (tab === "identitaet") body = `
     ${S.agentId === "neu" ? `<div class="karte" style="margin-bottom:14px;border-color:var(--lila)"><h3>✨ Agent aus Beschreibung</h3>
@@ -346,6 +346,19 @@ async function studio() {
     <input type="range" class="regler" min="0" max="3" step="1" value="${E.autonomie}" data-feld="autonomie"><div class="mut klein">${esc(kat.autonomie[E.autonomie].text)}</div>
     <div class="zeile" style="margin:14px 0 4px"><span class="mut klein">Schnell setzen:</span><button class="knopf klein" data-alle="aus">Alle aus</button><button class="knopf klein" data-alle="lesen">Alle nur lesen</button><button class="knopf klein" data-alle="bestaetigung">Alle mit Bestätigung</button></div>
     ${Object.entries(gr).map(([k, l]) => `<h4 style="margin:18px 0 6px">${esc(k)}</h4><table class="t rechte mobil"><tbody>${l.map((w) => `<tr><td style="width:40%"><b class="mono">${esc(w.name)}</b> <span class="art ${w.art}">${w.art}</span>${w.immerFreigabe ? ' <span class="chip pink">immer Freigabe</span>' : ""}${w.liestFremdes ? ' <span class="chip warn">Fremdinhalt</span>' : ""}<div class="mut klein">${esc(w.text)}</div></td><td><select class="e" data-recht="${w.name}">${kat.modi.map((m) => `<option value="${m.id}" ${(E.werkzeuge[w.name] || "aus") === m.id ? "selected" : ""}>${esc(m.text)}</option>`).join("")}</select></td></tr>`).join("")}</tbody></table>`).join("")}`;
+  }
+  if (tab === "mandat") {
+    const md = E.mandat || {}, lek = E.lektionen || [];
+    body = `<div class="hinweis cy">Mach aus dem Agenten einen eigenständigen Mitarbeiter: Ziele, Grenzen, Selbstprüfung, Lernen. Training: Bewerte seine Aufträge (im Auftrag unten „Feedback“), er behält jede Lektion.</div>
+    <label class="f">Ziele (was soll er erreichen?)</label><textarea class="e" data-md="ziele" rows="3" placeholder="Mehr Terminbuchungen, jede Kundenanfrage innert 2 Stunden beantwortet, wöchentlicher Bericht.">${esc(md.ziele || "")}</textarea>
+    <label class="f">Leitplanken (was darf er nie?)</label><textarea class="e" data-md="leitplanken" rows="2">${esc(md.leitplanken || "")}</textarea>
+    <label class="f">Kundenwohl (was heisst „zum Wohl des Kunden“ für dich?)</label><textarea class="e" data-md="kundenwohl" rows="2" placeholder="ehrlich, fair, nichts versprechen, was nicht sicher ist">${esc(md.kundenwohl || "")}</textarea>
+    <label class="klein" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" data-md="selbstpruefung" ${md.selbstpruefung ? "checked" : ""}> Selbstprüfung: vor jeder Abgabe gegen Ziele, Kundenwohl und Leitplanken prüfen und nachbessern</label>
+    <label class="klein" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" data-md="lernen" ${md.lernen ? "checked" : ""}> Lernen: nach jedem Auftrag eine Erkenntnis ins Gedächtnis schreiben</label>
+    ${S.agentId !== "neu" ? `<h4 style="margin:18px 0 6px">Autopilot</h4><div class="mut klein">Jeden Werktag ein Führungszyklus: Lage prüfen, Prioritäten setzen, umsetzen oder delegieren, Ergebnisse prüfen, Bericht für dich. Alles nach aussen braucht weiter deine Freigabe.</div>
+      <div class="zeile" style="margin-top:8px;gap:8px;flex-wrap:wrap"><input class="e" type="time" id="apZeit" value="07:30" style="width:auto"><button class="knopf pri" data-autopilot="1">Autopilot einschalten</button><button class="knopf" data-autopilot="0">Ausschalten</button></div>` : '<div class="mut klein" style="margin-top:12px">Autopilot: erst speichern, dann hier einschalten.</div>'}
+    <h4 style="margin:18px 0 6px">Lektionen aus deinem Training (${lek.length})</h4>
+    ${lek.length ? `<ul>${lek.slice().reverse().map((k, i) => `<li class="klein">${k.bewertung === "gut" ? "👍" : k.bewertung === "schlecht" ? "👎" : "•"} ${esc(k.text)} <button class="knopf klein" data-lekweg="${lek.length - 1 - i}">Entfernen</button></li>`).join("")}</ul>` : '<div class="mut">Noch keine. Gib nach einem Auftrag Feedback, dann lernt er daraus.</div>'}`;
   }
   if (tab === "wissen") body = `
     <div class="zeile zw"><h4 style="margin:0">Wissensbasis</h4><button class="knopf klein" data-wissenneu>＋ Eintrag</button></div>
@@ -391,6 +404,9 @@ async function laufDetail() {
     <div class="karte kpi"><div class="lbl">Zeitbudget</div><div class="wert">${l.stunden} h</div><div class="unter">${rest != null && !l.ende ? rest + " min übrig" : l.ende ? "beendet " + zeit(l.ende) : "–"}</div></div></div>
   ${fr}
   ${l.ergebnis ? `<div class="karte" style="border-color:rgba(61,220,151,.4);margin-bottom:14px"><h3>✓ Ergebnis</h3><div class="mailtext">${esc(l.ergebnis)}</div></div>` : ""}
+  ${["fertig", "fehler"].includes(l.status) ? `<div class="karte" style="margin-bottom:14px"><h3>Feedback (Training)</h3>${l.feedback ? `<div class="mut klein">Deine Bewertung: ${l.feedback.bewertung === "gut" ? "👍 gut" : l.feedback.bewertung === "schlecht" ? "👎 nicht gut" : "Notiz"}${l.feedback.text ? " · " + esc(l.feedback.text) : ""}</div>` : ""}
+    <input class="e" id="fbText" placeholder="Was war gut oder schlecht? Was soll er künftig anders machen?" style="margin-top:6px">
+    <div class="zeile" style="margin-top:8px;gap:8px"><button class="knopf" data-fb="gut" data-fblauf="${l.id}">👍 Gut</button><button class="knopf" data-fb="schlecht" data-fblauf="${l.id}">👎 Nicht gut</button></div></div>` : ""}
   ${l.fehler ? `<div class="hinweis rot" style="margin-bottom:14px">${esc(l.fehler)}</div>` : ""}
   ${l.vorschauUrl ? `<div class="karte" style="margin-bottom:14px"><h3>Vorschau <a class="knopf klein" style="margin-left:auto" target="_blank" rel="noopener" href="${location.origin}/zentrale/${esc(l.vorschauUrl)}">In neuem Tab ↗</a></h3><iframe class="vorschau" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" src="${location.origin}/zentrale/${esc(l.vorschauUrl)}"></iframe></div>` : ""}
   <div class="raster pjraster"><div class="karte"><h3>Ausführungsprotokoll</h3><div class="zeitleiste">${ev}</div></div>
@@ -985,6 +1001,12 @@ function binde() {
       if (d.vorlage) { const v = S.katalog.vorlagenDaten && S.katalog.vorlagenDaten[d.vorlage]; Object.assign(ENTWURF, JSON.parse(JSON.stringify(v || {})), { _id: "neu" }); return zeichne(); }
       if (d.av) { ENTWURF.avatar[d.av] = ["frisur", "haut"].includes(d.av) ? +d.wert : d.wert; return zeichne(); }
       if (d.alle) { for (const w of S.katalog.werkzeuge) ENTWURF.werkzeuge[w.name] = d.alle; return zeichne(); }
+      if (d.autopilot) { const r = await mApi("/agenten/" + S.agentId + "/autopilot", { an: d.autopilot === "1", zeit: ($("#apZeit") || {}).value }); toast(r.aktiv ? "Autopilot an: " + r.automation.beschreibung : "Autopilot aus"); return; }
+      if (d.lekweg) { ENTWURF.lektionen.splice(+d.lekweg, 1); toast("Entfernt. Zum Übernehmen speichern."); return zeichne(); }
+      if (d.fb) {
+        const text = ($("#fbText") || {}).value || "";
+        await mApi("/laeufe/" + d.fblauf + "/feedback", { bewertung: d.fb, text }); toast("Danke. Der Agent hat daraus eine Lektion gelernt."); return zeichne();
+      }
       if ("wissenneu" in d) { ENTWURF.wissen.push({ titel: "", text: "" }); return zeichne(); }
       if (d.wissenweg) { ENTWURF.wissen.splice(+d.wissenweg, 1); return zeichne(); }
       if (d.team) { const tm = ENTWURF.team = ENTWURF.team || []; const i = tm.indexOf(d.team); i >= 0 ? tm.splice(i, 1) : tm.push(d.team); return zeichne(); }
@@ -994,13 +1016,14 @@ function binde() {
   };
   root.oninput = (ev) => {
     const t = ev.target, d = t.dataset;
+    if (t.id === "wsEditor") S.ungespeichert = true;
     if (!ENTWURF) return;
+    if (d.md) { ENTWURF.mandat = ENTWURF.mandat || {}; ENTWURF.mandat[d.md] = t.type === "checkbox" ? t.checked : t.value; }
     if (d.feld) { ENTWURF[d.feld] = d.feld === "autonomie" ? +t.value : t.value; if (d.feld === "name") { $("#avatarbuehne").innerHTML = avatarSvg(ENTWURF.avatar, t.value || "?", 220); $("#avnm").textContent = t.value || "Neuer Agent"; } }
     if (d.p) ENTWURF.persoenlichkeit[d.p] = d.p === "eigenschaften" ? t.value.split(",").map((x) => x.trim()).filter(Boolean) : t.value;
     if (d.wissen) ENTWURF.wissen[+d.wissen][d.wf] = t.value;
     if (d.limit) ENTWURF.limits[d.limit] = +t.value;
   };
-  root.oninput = (ev) => { if (ev.target.id === "wsEditor") S.ungespeichert = true; };
   root.onchange = async (ev) => {
     const t = ev.target, d = t.dataset;
     if (t.id === "tidwahl") { S.tid = t.value; merkeUi(); await laden(); return zeichne(); }

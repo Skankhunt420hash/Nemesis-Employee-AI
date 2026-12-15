@@ -465,6 +465,18 @@ werkzeug("werkzeug_bauen", { art: "schreiben", kategorie: "Werkzeug-Fabrik", tim
     return { werkzeug: w.werkzeug, version: v.v, testsBestanden: v.test.ok, faelle: v.test.faelle.map((f) => ({ ok: f.ok, eingabe: f.eingabe, erwartet: f.erwartet, erhalten: f.erhalten, fehler: f.fehler })),
       hinweis: v.test.ok ? "Alle Tests bestanden. Das Werkzeug wartet auf die Freigabe durch einen Menschen (Zentrale > Werkzeuge) und ist bis dahin nicht nutzbar." : "Tests nicht bestanden: Code korrigieren und erneut werkzeug_bauen aufrufen." };
   } });
+werkzeug("projekt_starten", { art: "ausfuehren", kategorie: "Team", text: "Startet ein Team-Projekt: NEMESIS zerlegt das Ziel in Aufgaben fuer die passenden Mitarbeiter. Der Plan wartet auf die Freigabe des Inhabers (ausser du hast Autonomie 3 und setzt freigabe:false).", args: '{"ziel":"Neue Terminseite fuer Salon Bella mit Preisen recherchieren und bauen","freigabe":true}',
+  run: (c, a) => {
+    const ohneFreigabe = a.freigabe === false && c.laufDaten.autonomie >= 3;
+    const p = c.engine.projektNeu(c.mandant.id, { ziel: String(a.ziel || ""), freigabe: !ohneFreigabe, stunden: Number(a.stunden) || 1 }, "agent:" + c.agent.id);
+    return { projekt: p.id, status: p.status, hinweis: ohneFreigabe ? "Startet ohne Freigabe." : "Plan wird erstellt und wartet auf die Freigabe des Inhabers. Ergebnis spaeter mit projekt_status pruefen." };
+  } });
+werkzeug("projekt_status", { art: "lesen", kategorie: "Team", text: "Zeigt deine Team-Projekte (ohne id) oder ein Projekt mit Aufgaben, Ergebnissen und Pruefung (mit id).", args: '{"id":"optional p..."}',
+  run: (c, a) => {
+    if (!a.id) return { projekte: c.engine.projekteListe(c.mandant.id).slice(0, 20) };
+    const p = c.engine.projektLaden(c.mandant.id, String(a.id));
+    return { id: p.id, ziel: kurz(p.ziel, 500), status: p.status, aufgaben: p.aufgaben.map((x) => ({ titel: x.titel, mitarbeiter: x.agentName, status: x.status, ergebnis: kurz(x.ergebnis, 800), fehler: x.fehler || undefined })), ergebnis: kurz(p.ergebnis, 3000), bewertung: p.bewertung };
+  } });
 werkzeug("delegieren", { art: "ausfuehren", kategorie: "Team", timeoutMs: 6 * 3600000, text: "Gibt eine Teilaufgabe an einen Team-Agenten. Er arbeitet mit hoechstens deinen Rechten und liefert ein Ergebnis.", args: '{"agent":"Name oder ID","auftrag":"..."}',
   run: async (c, a) => await c.engine._delegieren(c, a) });
 
@@ -543,6 +555,16 @@ const VORLAGEN = {
     persoenlichkeit: { ton: "neugierig", stil: "belegt jede Aussage mit Quelle", eigenschaften: ["kritisch", "schnell"], antrieb: "Fakten statt Vermutungen." },
     avatar: { form: "rund", farbe: "#A78BFA", akzent: "#FFD23F", frisur: 3, accessoire: "lupe" }, autonomie: 2,
     werkzeuge: { web_lesen: "autonom", wissen_suchen: "autonom", gedaechtnis_merken: "autonom", datei_schreiben: "begrenzt", datei_lesen: "autonom", dateien_liste: "autonom" },
+  },
+  ceo: {
+    name: "Victor", rolle: "CEO-Agent (Geschaeftsfuehrung)", fachgebiet: "Ziele, Prioritaeten, Planung, Team-Steuerung, Qualitaet, Berichte",
+    persoenlichkeit: { ton: "klar, ruhig, verbindlich", stil: "denkt zuerst nach, entscheidet begruendet, prueft Ergebnisse", eigenschaften: ["vorausschauend", "verantwortungsvoll", "kundenorientiert", "gruendlich"], antrieb: "Die Ziele des Unternehmens erreichen, immer zum Wohl des Kunden." },
+    avatar: { form: "schild", farbe: "#FFD23F", akzent: "#FF2D78", frisur: 1, accessoire: "krone" }, autonomie: 2,
+    anweisungen: "Du fuehrst das Unternehmen im Auftrag des Inhabers. Arbeitsweise: Lage erfassen (Fakten mit Werkzeugen pruefen, nichts annehmen) -> Optionen abwaegen (Nutzen fuer den Kunden, Risiko, Aufwand) -> entscheiden und begruenden -> umsetzen oder delegieren -> Ergebnis pruefen -> berichten. Grosse Vorhaben als Projekt starten. Alles, was nach aussen geht, Geld kostet oder nicht rueckgaengig zu machen ist, legst du dem Inhaber zur Freigabe vor. Wenn dir Wissen oder ein Werkzeug fehlt, sag es offen und schlage vor, was du brauchst.",
+    werkzeuge: { projekt_starten: "autonom", projekt_status: "autonom", delegieren: "autonom", firmenwissen_suchen: "autonom", wissen_suchen: "autonom", gedaechtnis_merken: "autonom",
+      aufgaben_liste: "autonom", aufgabe_anlegen: "autonom", aufgabe_erledigen: "autonom", posteingang: "autonom", mail_lesen: "autonom", antwort_entwerfen: "autonom", antwort_senden: "bestaetigung",
+      dokument_erstellen: "autonom", aktivitaet_auswerten: "autonom", web_lesen: "lesen", dateien_liste: "autonom", datei_lesen: "autonom" },
+    mandat: { ziele: "", leitplanken: "Kein Geld ausgeben, nichts veroeffentlichen und nichts versenden ohne Freigabe des Inhabers.", kundenwohl: "ehrlich, fair, nichts versprechen, was nicht sicher ist", selbstpruefung: true, lernen: true },
   },
   support: {
     name: "Sophie", rolle: "Kundensupport", fachgebiet: "Kundenfragen, Produkte und Dienstleistungen, Termine, Tickets",
@@ -771,6 +793,12 @@ function createEngine(opt) {
     a.werkzeuge = {}; for (const [k, v] of Object.entries(wz)) if (werkzeuge[k] || /^x_[a-z][a-z0-9_]{2,30}$/.test(k)) a.werkzeuge[k] = modusOk(v);
     a.autonomie = Math.max(0, Math.min(3, b.autonomie != null ? Number(b.autonomie) || 0 : a.autonomie || 0));
     a.team = (Array.isArray(b.team) ? b.team : a.team || []).slice(0, 12).map(String);
+    // Mandat (CEO-Faehigkeiten): Ziele, Leitplanken, Kundenwohl, Selbstpruefung, Lernen. Nur ueber die menschliche API.
+    const md = Object.assign({}, a.mandat || {}, b.mandat && typeof b.mandat === "object" ? b.mandat : {});
+    a.mandat = { ziele: kurz(md.ziele || "", 2000), leitplanken: kurz(md.leitplanken || "", 2000), kundenwohl: kurz(md.kundenwohl || "", 1000),
+      selbstpruefung: !!md.selbstpruefung, lernen: !!md.lernen };
+    // Lektionen = Training durch den Inhaber (Feedback); der Agent kann sie nicht selbst schreiben
+    a.lektionen = (Array.isArray(b.lektionen) ? b.lektionen : a.lektionen || []).slice(-100).map((k) => ({ t: k.t || iso(), text: kurz(k.text, 600), lauf: k.lauf || null, bewertung: k.bewertung === "gut" ? "gut" : k.bewertung === "schlecht" ? "schlecht" : "" })).filter((k) => k.text);
     a.statistik = a.statistik || { laeufe: 0, erfolgreich: 0, werkzeuge: 0 };
     a.erstellt = a.erstellt || iso(); a.geaendert = iso();
     return a;
@@ -975,6 +1003,9 @@ function createEngine(opt) {
       "Du bist " + a.name + ", " + a.rolle + (a.fachgebiet ? " (Fachgebiet: " + a.fachgebiet + ")" : "") + " bei " + m.name + ".",
       p.ton || p.stil || p.antrieb ? "Persoenlichkeit: " + [p.ton, p.stil, (p.eigenschaften || []).join(", "), p.antrieb ? "Antrieb: " + p.antrieb : ""].filter(Boolean).join("; ") + "." : "",
       a.anweisungen ? "Zusaetzliche Anweisungen des Betreibers:\n" + a.anweisungen : "",
+      a.mandat && (a.mandat.ziele || a.mandat.leitplanken || a.mandat.kundenwohl) ? "DEIN MANDAT (vom Inhaber, verbindlich):" + (a.mandat.ziele ? "\nZiele: " + a.mandat.ziele : "") + (a.mandat.leitplanken ? "\nLeitplanken: " + a.mandat.leitplanken : "") +
+        "\nGrundsatz: Entscheide immer zum Wohl des Kunden" + (a.mandat.kundenwohl ? " (" + a.mandat.kundenwohl + ")" : "") + ". Bei Zielkonflikten hat das Kundenwohl Vorrang, die Leitplanken gelten immer." : "",
+      (a.lektionen || []).length ? "LEKTIONEN aus dem Training durch den Inhaber (beachte sie):\n" + a.lektionen.slice(-30).map((k) => "- " + (k.bewertung ? "[" + k.bewertung + "] " : "") + k.text).join("\n") : "",
       m.profil && (m.profil.beschreibung || m.profil.richtlinien) ? "Ueber das Unternehmen " + m.name + ":\n" + [m.profil.beschreibung, m.profil.oeffnungszeiten ? "Oeffnungszeiten: " + m.profil.oeffnungszeiten : "", m.profil.kontakt ? "Kontakt: " + m.profil.kontakt : "", m.profil.sprachen ? "Sprachen: " + m.profil.sprachen : ""].filter(Boolean).join("\n") +
         (m.profil.richtlinien ? "\nVERBINDLICHE Unternehmensrichtlinien:\n" + m.profil.richtlinien : "") + (m.profil.eskalation ? "\nWeiterleitung an Menschen: " + m.profil.eskalation : "") : "",
       (a.gedaechtnis || []).length ? "Dein Gedaechtnis (fruehere Erkenntnisse):\n" + a.gedaechtnis.slice(-15).map((g) => "- " + g.text).join("\n") : "",
@@ -1090,10 +1121,28 @@ function createEngine(opt) {
           log(l, "pruefung", { ok: false, x: kurz(pr.bericht, 1500) }); laufSpeichern(l); continue;
         }
         if (pr) log(l, "pruefung", { ok: pr.ok, x: kurz(pr.bericht, 1500) });
+        // Selbstpruefung (Mandat): Ziele, Kundenwohl, Leitplanken, nachweisbares Ergebnis. Hoechstens 2 Nachbesserungen.
+        if (a.mandat && a.mandat.selbstpruefung && (l.zaehler.selbstpruefungen || 0) < 2) {
+          l.zaehler.selbstpruefungen = (l.zaehler.selbstpruefungen || 0) + 1;
+          let sp = null;
+          try { sp = jsonAus(await llm(l, z, sys, verlaufAlsNachrichten(l).slice(0, -1).concat([{ role: "assistant", content: kurz(antwort, 3000) }, { role: "user", content: "SELBSTPRUEFUNG vor der Abgabe. Pruefe dein Ergebnis kritisch: 1) Erfuellt es den Auftrag und deine Ziele? 2) Ist es zum Wohl des Kunden? 3) Haelt es alle Leitplanken ein? 4) Ist alles mit Werkzeugen wirklich getan und belegbar? Antworte NUR mit JSON: {\"ok\":true|false,\"mangel\":\"was fehlt oder falsch ist\"}" }]), 600)); } catch (e) { sp = null; }
+          if (sp && sp.ok === false) {
+            l.verlauf.push({ antwort: kurz(antwort, 2000), werkzeug: "selbstpruefung", ok: false, beobachtung: "SELBSTPRUEFUNG: noch nicht gut genug: " + kurz(sp.mangel, 1500) + "\nVerbessere das Ergebnis, dann melde erneut fertig.", kurz: "Selbstpruefung: Nachbesserung" });
+            log(l, "pruefung", { ok: false, x: "Selbstpruefung: " + kurz(sp.mangel, 1500) }); laufSpeichern(l); continue;
+          }
+          if (sp) log(l, "pruefung", { ok: true, x: "Selbstpruefung bestanden" });
+        }
         l.ergebnis = kurz(j.ergebnis || "", 8000) + (pr && !pr.ok ? "\n\n[Warnung: Abschlusspruefung weiterhin fehlgeschlagen]" : "");
         l.status = "fertig"; l.ende = iso(); l.phase = "fertig";
         log(l, "fertig", { x: kurz(l.ergebnis, 1500) }); laufSpeichern(l);
         audit(tid, "agent:" + l.agentId, "lauf.fertig", { lauf: l.id, schritte: l.zaehler.schritte, werkzeuge: l.zaehler.werkzeuge });
+        // Lernen (Mandat): eine kurze Erkenntnis fuer kuenftige Auftraege ins Gedaechtnis
+        if (a.mandat && a.mandat.lernen) {
+          try {
+            const er = jsonAus(await llm(l, z, sys, [{ role: "user", content: "Auftrag: " + kurz(l.ziel, 1500) + "\nErgebnis: " + kurz(l.ergebnis, 1500) + "\nWas lernst du daraus fuer kuenftige Auftraege (konkret, 1-2 Saetze)? Antworte NUR mit JSON: {\"erkenntnis\":\"...\"}" }], 300));
+            if (er && er.erkenntnis) { _gedaechtnis(tid, l.agentId, kurz("Erkenntnis: " + er.erkenntnis, 500), l.id); log(l, "gedanke", { x: "Gelernt: " + kurz(er.erkenntnis, 500) }); laufSpeichern(l); }
+          } catch (e) {}
+        }
         return;
       }
       const ak = j.aktion || {};
@@ -1382,6 +1431,30 @@ function createEngine(opt) {
   const fabrik = createFabrik({ datei, liesJson, schreibJson, audit, melde, eingebaut: new Set(Object.keys(werkzeuge)) });
   function werkzeugDef(tid, name) { return werkzeuge[name] || fabrik.alsWerkzeug(tid, name); }
 
+  /* ---------- Training durch Feedback + Autopilot (CEO-Faehigkeiten) ---------- */
+  function feedback(tid, laufId, b, akteur) {
+    const l = laufLaden(tid, laufId);
+    const text = kurz(String((b && b.text) || "").trim(), 500), bew = b && b.bewertung === "gut" ? "gut" : b && b.bewertung === "schlecht" ? "schlecht" : "";
+    if (!bew && text.length < 5) throw Object.assign(new Error("Bewertung oder Begruendung fehlt"), { code: 400 });
+    const liste = agentenLaden(tid); const a = liste.find((x) => x.id === l.agentId); if (!a) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 });
+    const lektion = { t: iso(), lauf: l.id, bewertung: bew, text: "Zu Auftrag \"" + kurz(l.ziel.split("\n")[0], 120) + "\": " + (bew === "gut" ? "Das war gut." : bew === "schlecht" ? "Das war nicht gut." : "") + (text ? " " + text : "") };
+    a.lektionen = (a.lektionen || []).concat([lektion]).slice(-100);
+    schreibJson(datei(tid, "agenten.json"), liste);
+    l.feedback = { bewertung: bew, text, t: lektion.t, von: akteur }; laufSpeichern(l);
+    audit(tid, akteur, "agent.lektion", { agent: a.id, lauf: l.id, bewertung: bew });
+    return { lektion, lektionen: a.lektionen.length };
+  }
+  const AUTOPILOT_AUFTRAG = "FUEHRUNGSZYKLUS (Autopilot): 1) Lage pruefen: Posteingang, offene Aufgaben, laufende Projekte (projekt_status), Firmenwissen. 2) Gegen dein Mandat (Ziele, Kundenwohl, Leitplanken) die 1-3 wichtigsten Prioritaeten fuer heute festlegen. 3) Umsetzen: selbst erledigen, an dein Team delegieren oder ein Projekt starten (projekt_starten). 4) Ergebnisse abgeschlossener Projekte pruefen. 5) Kurzen Bericht fuer den Inhaber als Dokument erstellen: was erledigt, was entschieden, was braucht seine Freigabe, naechste Schritte.";
+  function autopilot(tid, agentId, b, akteur) {
+    const a = agentHolen(tid, agentId); if (!a) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 });
+    const name = "Autopilot " + a.name;
+    const vorhanden = automationen.liste(tid).find((x) => x.name === name);
+    if (b && b.an === false) { if (vorhanden) automationen.setzen(tid, { id: vorhanden.id, aktiv: false }, akteur); return { aktiv: false }; }
+    const r = automationen.setzen(tid, { id: vorhanden ? vorhanden.id : undefined, name, agentId: a.id, auftrag: AUTOPILOT_AUFTRAG, aktiv: true, stunden: 1, maxProTag: 4,
+      ausloeser: { art: "zeitplan", zeit: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(b && b.zeit)) ? b.zeit : "07:30", tage: Array.isArray(b && b.tage) && b.tage.length ? b.tage : [1, 2, 3, 4, 5] } }, akteur);
+    return { aktiv: true, automation: r.automation };
+  }
+
   /* ---------- Firmenwissen pro Mandant (firmenwissen.js) ---------- */
   const firmenwissen = createFirmenwissen({ datei, liesJson, schreibJson, audit, webLesen: (u) => webLesenFn(u, { max: 400000 }) });
 
@@ -1453,7 +1526,7 @@ function createEngine(opt) {
     mandanten, mandantNeu, mandantLaden: (t) => mandantOeffentlich(mandantLaden(t)), mandantPerToken, tokenNeu, mandantEinstellungen, mandantLoeschen, smtpSetzen,
     geheimSetzen, geheimNamen, _geheim: geheim,
     // Agenten
-    agentenLaden, agentHolen, agentSpeichern, agentLoeschen, agentEntwerfen,
+    agentenLaden, agentHolen, agentSpeichern, agentLoeschen, agentEntwerfen, feedback, autopilot,
     // Werkzeug-Fabrik
     _fabrik: fabrik, werkzeugeEigen: fabrik.liste,
     // Firmenwissen

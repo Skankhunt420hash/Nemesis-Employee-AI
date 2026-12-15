@@ -84,6 +84,12 @@ Nicht verändert: 3D-Welt (`app/nemesis-app.html` unverändert seit dem Wiederhe
 | GitHub | ✅ Import öffentlicher Repositories; ❌ Push/Pull-Requests (bräuchte einen Zugangsschlüssel des Betreibers) |
 | MCP | ❌ nicht umgesetzt |
 
+## Nachtrag 15.12.2026
+- CEO-Agent (Mandat, Selbstprüfung, Lernen, Training durch Feedback, Autopilot, Projekte starten): ✅ 🧪 (`tests/ceo.test.js`, `tests/oberflaeche.test.js`).
+- Performance B1/B2 behoben und gemessen (`docs/messungen/performance-b1-b2.md`).
+- Fehler „Avatar Studio speichert Eingaben nicht“ (durch die Werkstatt eingeführt, nie deployed) behoben.
+- Live-Tests A–E mit echtem Modell: ⛔ weiterhin blockiert (kein Modell-Schlüssel in der Entwicklungsumgebung; Umgebungswechsel vom Betreiber abgelehnt). Deployment: nicht durchgeführt (wartet auf Freigabe).
+
 ## Offene Aufgaben und Hindernisse
 1. ⛔ **Echtes KI-Modell** für die Abnahme des Coding-Agenten: nach dem Deploy auf dem Server testen (Gemini/Groq vorhanden).
 2. **Deploy:** Alles liegt auf dem Entwicklungsbranch; auf `main` erst mit „Ja, deploy“. Server braucht Docker für Terminal/Build (Systemstatus zeigt es; `apt-get install -y docker.io`).

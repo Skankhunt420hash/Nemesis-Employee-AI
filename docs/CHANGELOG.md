@@ -2,6 +2,12 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 15.12.2026: CEO-Agent + Performance + Fehlerbehebung
+- **CEO-Agent (Vorlage „Victor“):** Mandat pro Agent (Ziele, Leitplanken, Kundenwohl) im Denken des Agenten; **Selbstprüfung** vor jeder Abgabe (Ziele, Kundenwohl, Leitplanken, Nachweis; bis zu 2 Nachbesserungen); **Lernen** (Erkenntnis nach jedem Auftrag ins Gedächtnis); **Training** durch Feedback des Inhabers (👍/👎 + Begründung → Lektion, nur über die menschliche API); **Autopilot** (täglicher Führungszyklus als Automation); Werkzeuge `projekt_starten` (Plan wartet auf Freigabe) und `projekt_status`. Avatar Studio: Tab „Mandat & Training“; Auftrag: Feedback-Karte.
+- **Fehler behoben:** Der Eingabe-Handler der Werkstatt überschrieb den des Avatar Studios (seit 05.12., nur Entwicklungszweig): Änderungen an Agenten wurden nicht gespeichert. Jetzt ein Handler; neuer Browser-Regressionstest `oberflaeche.test.js` (erkennt den alten Fehler).
+- **Performance B1/B2:** Audit ohne vollständiges Neueinlesen (10'000 Einträge: 5,5 ms → 0,007 ms pro Eintrag), Laufliste mit Änderungs-Cache (2'000 Läufe: 999 ms → 6,6 ms). Messung: `docs/messungen/performance-b1-b2.md`.
+- Tests: 106 bestanden / 0 fehlgeschlagen / 3 übersprungen; Browser-Tests 2/2. Echtes KI-Modell weiterhin nicht getestet (kein Schlüssel).
+
 ## 05.12.2026: Super Agent Company Upgrade V1.0 (Schritte A–G)
 Details und Nachweise: `NEMESIS_UPGRADE_STATUS.md`. Neu: Coding-Werkzeuge (`code_suchen`, `git_importieren`, `python3`), ZIP-Export, **Werkstatt** (Coder-Chat, Dateien, Editor, Terminal, Git-Import, ZIP), **Firmenwissen** (Text/HTML/PDF/Website/FAQ, Suche, Profil, Richtlinien), Vorlage **Kundensupport**. Ende-zu-Ende-Test des Coding-Agenten in echter Docker-Sandbox (npm install, Build, Tests rot→grün, Start, ZIP). Tests: 100 bestanden / 0 fehlgeschlagen / 3 übersprungen. Echtes KI-Modell: blockiert (kein Schlüssel in der Entwicklungsumgebung). 3D-Welt unverändert.
 
