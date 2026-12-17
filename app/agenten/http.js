@@ -210,6 +210,12 @@ function createHttp(engine, opt) {
           : x[2] === "deaktivieren" ? engine._fabrik.deaktivieren(tid, x[1], A) : engine._fabrik.loeschen(tid, x[1], A);
         return sende(res, 200, { werkzeug: r }), true;
       }
+      // Missionen: Finish My Project / Build From My Vision
+      if (q === "/missionen" && !POST) return sende(res, 200, { missionen: engine.missionenListe(tid) }), true;
+      if (q === "/missionen" && POST) return sende(res, 200, { mission: engine.missionNeu(tid, await lies(req), A) }), true;
+      if ((x = q.match(/^\/missionen\/(mi[0-9a-f]{12})$/)) && !POST) return sende(res, 200, { mission: engine.missionLaden(tid, x[1]) }), true;
+      if ((x = q.match(/^\/missionen\/(mi[0-9a-f]{12})\/stopp$/)) && POST) return sende(res, 200, { mission: engine.missionStoppen(tid, x[1], A) }), true;
+      if ((x = q.match(/^\/missionen\/(mi[0-9a-f]{12})\/fortsetzen$/)) && POST) return sende(res, 200, { mission: engine.missionFortsetzen(tid, x[1], await lies(req), A) }), true;
       // Projekte: grosser Auftrag -> Plan -> Freigabe -> Team -> Gesamtergebnis
       if (q === "/projekte" && !POST) return sende(res, 200, { projekte: engine.projekteListe(tid) }), true;
       if (q === "/projekte" && POST) return sende(res, 200, { projekt: engine.projektNeu(tid, await lies(req), A) }), true;

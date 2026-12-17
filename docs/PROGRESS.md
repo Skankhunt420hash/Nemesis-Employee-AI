@@ -86,6 +86,7 @@ Erfolgskriterien Phase 2:
 | 4-GB-Server | OpenHands/OpenClaw nicht auf dem Server | Oracle-Worker (DEPLOYMENT 2a), auf echter VM noch nicht getestet |
 
 ## Nächster Schritt (für eine neue Sitzung)
+**Project Singularity (Auftrag 17.12.2026):** Stand der 19 Abnahmetests in `docs/NEMESIS_ACCEPTANCE_TESTS.md`. Fertig: Phase 2 Kern „Finish My Project“ (`app/agenten/mission.js`: Project Doctor, Infinity Loop, Quality Guardian; Seite „Missionen“). Nächste Aufgaben in dieser Reihenfolge: (1) Agent-Lebenszyklus-Status + Heartbeat-Anzeige in Mission Control (Phase 1 Rest), (2) Eternal Memory mit Gedächtnisarten + Neustart-Test (TEST 05), (3) Hive Mind: strukturierte Nachrichten (TEST 07), (4) Agent DNA/Versionen + Evolution-Vergleich mit Rollback (TEST 14), (5) Multiverse (TEST 15), (6) Watcher (TEST 16), (7) Company Genesis (TEST 17), (8) Academy (TEST 19), (9) Singularity Core (TEST 18). Blocker: kein KI-Schlüssel, Deploy nur mit Freigabe.
 **Verbindlich ab 01.12.2026: `docs/FAHRPLAN.html` (7 Etappen, keine neuen Kosten, Werkbank = Laptop des Betreibers über WSL).** Etappe 1 zuerst: Deploy-Freigabe, dann Worker auf dem Predator.
 0a. Deploy-Freigabe für den Worker mit OpenClaw abwarten; dann Droplet anlegen lassen, Befehl ausführen, beide Verbindungstests, Ergebnis in TEST_REPORT.
 0. Nach dem nächsten Installer-Lauf: Gast-Chat-Link von aussen öffnen (Sperre-Fix prüfen). Sobald der Betreiber die Oracle-VM hat: Befehl ausführen lassen, Ergebnis (ARM!) in TEST_REPORT eintragen.

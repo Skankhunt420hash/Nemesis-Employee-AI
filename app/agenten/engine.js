@@ -304,6 +304,7 @@ const { createFabrik } = require("./werkzeugfabrik.js");
 const { createAutomationen } = require("./automationen.js");
 const { zipOrdner } = require("./zip.js");
 const { createFirmenwissen } = require("./firmenwissen.js");
+const { createMissionen } = require("./mission.js");
 
 /* ---------------------------------------------------------------------
    Werkzeuge. art: lesen | schreiben | ausfuehren | destruktiv | extern
@@ -988,7 +989,7 @@ function createEngine(opt) {
       if (l.status !== "wartet_freigabe" && l.status !== "wartet_kontingent") {
         _statistik(tid, l.agentId, (s) => { s.laeufe++; if (l.status === "fertig") s.erfolgreich++; s.werkzeuge += l.zaehler.werkzeuge; });
         if (!l.eltern) melde({ mandant: tid, lauf: id, status: l.status, agent: l.agentName, ziel: kurz(l.ziel, 120), ergebnis: kurz(l.ergebnis || l.fehler, 300) });
-        if (!l.eltern && ["fertig", "fehler", "gestoppt"].includes(l.status)) { try { projekte.laufBeendet(tid, l); } catch (e) { console.warn("[projekte] " + e.message); } }
+        if (!l.eltern && ["fertig", "fehler", "gestoppt"].includes(l.status)) { try { projekte.laufBeendet(tid, l); } catch (e) { console.warn("[projekte] " + e.message); } try { missionen.laufBeendet(tid, l); } catch (e) { console.warn("[mission] " + e.message); } }
       }
       pumpe();
     }
@@ -1305,7 +1306,7 @@ function createEngine(opt) {
       l.status = "gestoppt"; l.ende = iso(); log(l, "stopp", { x: "Gestoppt von " + akteur }); laufSpeichern(l);
       audit(tid, akteur, "lauf.gestoppt", { lauf: id });
       const w = kindWarter.get(id); if (w) w();
-      if (!z && !l.eltern) { try { projekte.laufBeendet(tid, l); } catch (e) {} }
+      if (!z && !l.eltern) { try { projekte.laufBeendet(tid, l); } catch (e) {} try { missionen.laufBeendet(tid, l); } catch (e) {} }
     }
     // Kinder mitstoppen
     for (const k of laeufeListe(tid).filter((x) => x.eltern === id && !["fertig", "fehler", "gestoppt"].includes(x.status))) stoppe(tid, k.id, akteur);
@@ -1324,6 +1325,7 @@ function createEngine(opt) {
   function wiederaufnehmen() {
     setTimeout(() => { try { selbstheilung("neustart"); } catch (e) {} }, 0);
     setTimeout(() => { try { projekte.wiederaufnehmen(); } catch (e) { console.warn("[projekte] " + e.message); } }, 0);
+    setTimeout(() => { try { missionen.wiederaufnehmen(); } catch (e) { console.warn("[mission] " + e.message); } }, 0);
     for (const m of mandanten()) for (const k of laeufeListe(m.id)) {
       if (k.eltern) continue;
       if (k.status === "laeuft" || k.status === "wartet") einreihen(m.id, k.id);
@@ -1517,6 +1519,9 @@ function createEngine(opt) {
     throw Object.assign(new Error("Kein brauchbarer Entwurf: " + fehler), { code: 502 });
   }
 
+  /* ---------- Missionen: Finish My Project (Project Doctor + Infinity Loop + Quality Guardian) ---------- */
+  const missionen = createMissionen({ datei, liesJson, schreibJson, audit, melde, laufStarten, laufLaden, stoppe, agentHolen, projektOrdner, sicherer: sichererPfad, sandbox, mandanten, notaus: () => !!GLOBAL.notaus, jetzt });
+
   /* ---------- Projekte: grosser Auftrag -> Team (projekte.js) ---------- */
   const projekte = createProjekte({ datei, liesJson, schreibJson, agentenLaden, laufStarten, laufLaden, stoppe, llmFn, audit, mandantLaden, mandanten, zaehle, verbrauch, melde, jetzt });
 
@@ -1531,6 +1536,8 @@ function createEngine(opt) {
     _fabrik: fabrik, werkzeugeEigen: fabrik.liste,
     // Firmenwissen
     _firmenwissen: firmenwissen,
+    // Missionen (Finish My Project)
+    _missionen: missionen, missionNeu: missionen.neu, missionenListe: missionen.liste, missionLaden: missionen.laden, missionStoppen: missionen.stoppen, missionFortsetzen: missionen.fortsetzen,
     // Werkstatt
     werkstattProjekte, werkstattSchreiben, werkstattBefehl, werkstattImport, werkstattZip,
     // Automationen

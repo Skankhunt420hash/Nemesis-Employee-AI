@@ -2,6 +2,11 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 17.12.2026: Project Singularity Phase 2: Missionen („Finish My Project“)
+- **Neu:** `app/agenten/mission.js`. **Project Doctor** analysiert den Projektordner echt (Dateien, Sprachen, package.json, TODO/FIXME, Testdateien, npm install/build/test in der Sandbox). **Infinity Loop**: Lauf des Agenten → **Quality Guardian** prüft objektiv (Befehle in der Sandbox, Dateien, Inhalte) → bei Fehlern Reparaturauftrag mit den echten Prüfausgaben → bis alle Pflicht-Kriterien bestehen. „Abgeschlossen“ setzt nur der Guardian. Stopp bei Iterationslimit, Stagnation (dreimal dieselben Fehler), Notaus, gestopptem Lauf, fehlender Sandbox → „blockiert“/„gestoppt“. Fortsetzen nur durch den Menschen. Wiederaufnahme nach Neustart ohne doppelte Läufe.
+- Zentrale: Seite „Missionen“ (Art fertigstellen/Vision, Kriterien als Befehl/Datei/Inhalt, Guardian-Ergebnisse mit Beweis, Project-Doctor-Befunde, Iterationen, Stoppen/Weiterarbeiten).
+- Tests: `mission.test.js` (Abnahmetests 02, 03, 04, 09; Gegenprobe: manipulierter Guardian → alle rot). Gesamt 110/0/3, Browser 2/2. Abnahmeliste: `docs/NEMESIS_ACCEPTANCE_TESTS.md`.
+
 ## 15.12.2026: CEO-Agent + Performance + Fehlerbehebung
 - **CEO-Agent (Vorlage „Victor“):** Mandat pro Agent (Ziele, Leitplanken, Kundenwohl) im Denken des Agenten; **Selbstprüfung** vor jeder Abgabe (Ziele, Kundenwohl, Leitplanken, Nachweis; bis zu 2 Nachbesserungen); **Lernen** (Erkenntnis nach jedem Auftrag ins Gedächtnis); **Training** durch Feedback des Inhabers (👍/👎 + Begründung → Lektion, nur über die menschliche API); **Autopilot** (täglicher Führungszyklus als Automation); Werkzeuge `projekt_starten` (Plan wartet auf Freigabe) und `projekt_status`. Avatar Studio: Tab „Mandat & Training“; Auftrag: Feedback-Karte.
 - **Fehler behoben:** Der Eingabe-Handler der Werkstatt überschrieb den des Avatar Studios (seit 05.12., nur Entwicklungszweig): Änderungen an Agenten wurden nicht gespeichert. Jetzt ein Handler; neuer Browser-Regressionstest `oberflaeche.test.js` (erkennt den alten Fehler).

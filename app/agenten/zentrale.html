@@ -152,7 +152,7 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 const BASIS = location.pathname.replace(/\/zentrale\/?$/, "");
 const API = BASIS + "/zentrale/api";
 let TOKEN = ""; try { TOKEN = localStorage.getItem("nx:zentrale:token") || ""; } catch (e) {}
-const S = { ich: null, katalog: null, mandanten: [], tid: "", seite: "uebersicht", daten: {}, laufId: "", agentId: "", projektId: "", wzName: "", wsProjekt: "", wsDatei: "", wsAusgabe: null, timer: null, tab: "" };
+const S = { ich: null, katalog: null, mandanten: [], tid: "", seite: "uebersicht", daten: {}, laufId: "", agentId: "", projektId: "", wzName: "", miId: "", wsProjekt: "", wsDatei: "", wsAusgabe: null, timer: null, tab: "" };
 try { const m = JSON.parse(localStorage.getItem("nx:zentrale:ui") || "{}"); if (m.tid) S.tid = m.tid; if (m.seite) S.seite = m.seite; } catch (e) {}
 const merkeUi = () => { try { localStorage.setItem("nx:zentrale:ui", JSON.stringify({ tid: S.tid, seite: S.seite })); } catch (e) {} };
 
@@ -170,6 +170,7 @@ const zeit = (t) => { if (!t) return "–"; const d = new Date(t); return d.toLo
 const seit = (t) => { const s = Math.round((Date.now() - Date.parse(t)) / 1000); return s < 60 ? s + " s" : s < 3600 ? Math.round(s / 60) + " min" : s < 86400 ? Math.round(s / 3600) + " h" : Math.round(s / 86400) + " T"; };
 const STATUS = { laeuft: ["lauf", "Läuft"], wartet: ["lauf", "In Warteschlange"], wartet_freigabe: ["warn", "Wartet auf dich"], wartet_kontingent: ["warn", "Pausiert: Gratis-Kontingent"], fertig: ["ok", "Fertig"], fehler: ["err", "Fehler"], gestoppt: ["", "Gestoppt"],
   planung: ["lauf", "Plant"], pruefung: ["lauf", "Prüft Ergebnis"], abgebrochen: ["", "Abgebrochen"], offen: ["", "Offen"], uebersprungen: ["", "Übersprungen"],
+  analyse: ["lauf", "Analyse"], arbeit: ["lauf", "Arbeitet"], abgeschlossen: ["ok", "Abgeschlossen"], blockiert: ["warn", "Blockiert"],
   entwurf: ["", "Entwurf"], getestet: ["warn", "Getestet · wartet auf Freigabe"], freigegeben: ["ok", "Freigegeben"] };
 const statusChip = (s) => { const [k, t] = STATUS[s] || ["", s]; return `<span class="chip ${k}"><span class="punkt ${s === "laeuft" ? "puls" : ""}"></span>${esc(t)}</span>`; };
 
@@ -219,7 +220,7 @@ function avatarSvg(av, name, groesse) {
 /* ================= Navigation ================= */
 const SEITEN = [
   ["uebersicht", "◈", "Übersicht"], ["agenten", "◉", "Agenten"], ["auftraege", "▶", "Aufträge"], ["freigaben", "✓", "Freigaben"],
-  ["projekte", "⬡", "Projekte"], ["werkstatt", "⌨", "Werkstatt"], ["firmenwissen", "❖", "Firmenwissen"], ["automationen", "⟳", "Automationen"], ["werkzeuge", "⚒", "Werkzeuge"], ["office", "✉", "Office"], ["dateien", "▤", "Dateien"], ["kosten", "₣", "Kosten"], ["audit", "⛨", "Audit-Log"], ["einstellungen", "⚙", "Einstellungen"],
+  ["projekte", "⬡", "Projekte"], ["missionen", "◎", "Missionen"], ["werkstatt", "⌨", "Werkstatt"], ["firmenwissen", "❖", "Firmenwissen"], ["automationen", "⟳", "Automationen"], ["werkzeuge", "⚒", "Werkzeuge"], ["office", "✉", "Office"], ["dateien", "▤", "Dateien"], ["kosten", "₣", "Kosten"], ["audit", "⛨", "Audit-Log"], ["einstellungen", "⚙", "Einstellungen"],
 ];
 function nav() {
   const fr = (S.daten.uebersicht && S.daten.uebersicht.freigaben) || 0;
@@ -515,6 +516,45 @@ SEITE.automationen = async () => {
     : `<div class="leer">Lege zuerst einen Agenten an.</div>`}</div>
   <div class="karte"><h3>Deine Automationen</h3>${l.length ? `<div class="pjaufgaben">${l.map(karte).join("")}</div>` : '<div class="leer">Noch keine Automation.</div>'}</div>`;
 };
+
+/* ---------- Missionen: Finish My Project / Build From My Vision ---------- */
+const MI_AKTIV = ["analyse", "arbeit", "pruefung"];
+SEITE.missionen = async () => {
+  if (S.miId) return missionDetail();
+  const l = (await mApi("/missionen")).missionen;
+  S.auto = l.some((m) => MI_AKTIV.includes(m.status)) ? 5000 : 0;
+  const pj = (await mApi("/werkstatt")).projekte;
+  const agenten = ((S.daten.uebersicht && S.daten.uebersicht.agenten) || []);
+  return kopf("Missionen", "Finish My Project: Ein Agent arbeitet so lange, bis alle Akzeptanzkriterien objektiv bestanden sind. Nur die Prüfung entscheidet, nicht der Agent.") +
+  `<div class="karte" style="margin-bottom:14px"><h3>Neue Mission</h3>
+    <div class="raster r2"><div><label class="f">Art</label><select class="e" id="miArt"><option value="fertigstellen">Projekt fertigstellen / reparieren</option><option value="vision">Neu bauen nach meiner Vision</option></select></div>
+      <div><label class="f">Projekt (Werkstatt-Ordner)</label><input class="e mono" id="miProjekt" list="miPjListe" placeholder="mein-projekt"><datalist id="miPjListe">${pj.map((p) => `<option value="${esc(p.name)}">`).join("")}</datalist></div>
+      <div><label class="f">Agent</label><select class="e" id="miAgent">${agenten.map((g) => `<option value="${esc(g.id)}">${esc(g.name)} · ${esc(g.rolle)}</option>`).join("")}</select></div>
+      <div><label class="f">Max. Iterationen</label><input class="e" id="miMax" type="number" min="1" max="20" value="6"></div></div>
+    <label class="f">Gewünschtes Endergebnis</label><textarea class="e" id="miZiel" rows="3" placeholder="Die App soll Termine speichern und anzeigen, alle Tests grün, Build erfolgreich."></textarea>
+    <label class="f">Anforderungen (eine pro Zeile, optional)</label><textarea class="e" id="miAnf" rows="3"></textarea>
+    <label class="f">Akzeptanzkriterien (je Zeile: Befehl wie <span class="mono">npm test</span>, oder <span class="mono">datei index.html</span>, oder <span class="mono">index.html enthaelt Termin</span>)</label>
+    ${[0, 1, 2, 3].map((i) => `<input class="e mono" data-krit="${i}" style="margin-top:6px" placeholder="${["npm test", "npm run build", "datei README.md", ""][i]}">`).join("")}
+    <div class="zeile" style="margin-top:10px"><button class="knopf pri" data-mineu>◎ Mission starten</button></div></div>
+  <div class="karte">${l.length ? `<div class="pjliste">${l.map((m) => `<button class="pjzeile" data-mi="${m.id}"><span class="pjziel"><b>${esc(m.titel)}</b><br><span class="mut klein">${esc(m.projekt)} · ${esc(m.agent)} · Iteration ${m.iteration}/${m.maxIterationen}</span></span><span class="pjinfo">${statusChip(m.status)}<span class="mut klein">${m.bestanden}/${m.kriterien} Kriterien</span></span></button>`).join("")}</div>` : '<div class="leer">Noch keine Mission.</div>'}</div>`;
+};
+async function missionDetail() {
+  const { mission: m } = await mApi("/missionen/" + S.miId);
+  S.auto = MI_AKTIV.includes(m.status) ? 4000 : 0;
+  const b = m.berichte[m.berichte.length - 1], dg = m.diagnose;
+  return kopf("Mission", esc(m.titel), `<button class="knopf" data-zurueck>← Zurück</button>${MI_AKTIV.includes(m.status) ? `<button class="knopf gefahr" data-mistopp="${m.id}">■ Stoppen</button>` : ""}${["blockiert", "gestoppt"].includes(m.status) ? `<button class="knopf pri" data-miweiter="${m.id}">Weiterarbeiten lassen</button>` : ""}`) +
+  `<div class="raster r4" style="margin-bottom:14px"><div class="karte kpi"><div class="lbl">Status</div><div style="margin-top:6px">${statusChip(m.status)}</div></div>
+    <div class="karte kpi"><div class="lbl">Iteration</div><div class="wert">${m.iteration}/${m.maxIterationen}</div></div>
+    <div class="karte kpi"><div class="lbl">Kriterien</div><div class="wert">${b ? b.ergebnisse.filter((e) => e.ok).length : 0}/${m.kriterien.length}</div><div class="unter">bestanden (letzte Prüfung)</div></div>
+    <div class="karte kpi"><div class="lbl">Projekt</div><div class="unter mono" style="margin-top:8px">${esc(m.projekt)}</div></div></div>
+  ${m.grund ? `<div class="hinweis rot" style="margin-bottom:14px">${esc(m.grund)}</div>` : ""}
+  <div class="karte" style="margin-bottom:14px"><h3>Quality Guardian</h3>${b ? `<div class="pjaufgaben">${m.kriterien.map((k) => { const e = b.ergebnisse.find((x) => x.id === k.id) || {}; return `<div class="pjauf"><div class="pjkopf"><b>${esc(k.text)}</b>${e.ok ? '<span class="chip ok">bestanden</span>' : e.blockiert ? '<span class="chip warn">blockiert</span>' : '<span class="chip err">nicht bestanden</span>'}</div><details><summary class="klein" style="cursor:pointer">Beweis</summary><pre class="code" style="white-space:pre-wrap;max-height:300px;overflow:auto">${esc(e.beweis || "")}</pre></details></div>`; }).join("")}</div>` : '<div class="mut">Noch keine Prüfung.</div>'}</div>
+  ${dg ? `<div class="karte" style="margin-bottom:14px"><h3>Project Doctor</h3><div class="klein">${dg.dateien} Dateien · ${esc(Object.entries(dg.sprachen).map(([k, v]) => k + " " + v).join(", "))} · Sandbox: ${esc(dg.sandbox)}</div>
+    ${dg.befunde.length ? `<ul class="klein">${dg.befunde.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : '<div class="mut klein">Keine Befunde.</div>'}
+    ${dg.todos.length ? `<details><summary class="klein" style="cursor:pointer">${dg.todos.length} TODO/FIXME</summary><div class="mono klein">${dg.todos.map((t) => esc(t.datei + ":" + t.zeile + " " + t.text)).join("<br>")}</div></details>` : ""}</div>` : ""}
+  <div class="raster pjraster"><div class="karte"><h3>Iterationen</h3>${m.laeufe.length ? m.laeufe.map((x) => `<div class="zeile" style="gap:8px;margin-bottom:6px"><span>#${x.iteration}</span><button class="knopf klein" data-lauf="${esc(x.lauf)}">Protokoll</button></div>`).join("") : '<div class="mut">Noch keine.</div>'}</div>
+    <div class="karte"><h3>Verlauf</h3><div class="zeitleiste">${m.log.slice().reverse().slice(0, 60).map((e) => `<div class="ereignis" style="--farbe:var(--text3)"><div class="zt">${zeit(e.t)}</div><div class="tx">${esc(e.x)}</div></div>`).join("")}</div></div></div>`;
+}
 
 /* ---------- Werkzeug-Fabrik ---------- */
 SEITE.werkzeuge = async () => {
@@ -846,7 +886,7 @@ function binde() {
       if (t.id === "notausAus") { await api("/notaus", { an: false }); await laden(); zeichne(); return; }
       if (d.seite && S.ungespeichert && !confirm("Ungespeicherte Änderungen im Editor verwerfen?")) return;
       if (d.seite) S.ungespeichert = false;
-      if (d.seite) return geh(d.seite, { laufId: "", agentId: "", projektId: "", wzName: "", tab: "" });
+      if (d.seite) return geh(d.seite, { laufId: "", agentId: "", projektId: "", wzName: "", miId: "", tab: "" });
       if (d.lauf) return geh("auftraege", { laufId: d.lauf });
       if (d.agent) return geh("agenten", { agentId: d.agent, tab: "" });
       if (d.tidwahl) { S.tid = d.tidwahl; merkeUi(); await laden(); return geh("uebersicht"); }
@@ -865,7 +905,20 @@ function binde() {
         return zeichne();
       }
       if ("neuauftrag" in d) return neuerAuftrag(d.neuauftrag);
-      if ("zurueck" in d) { ENTWURF = null; return geh(S.seite, { laufId: "", agentId: "", projektId: "", wzName: "" }); }
+      if ("zurueck" in d) { ENTWURF = null; return geh(S.seite, { laufId: "", agentId: "", projektId: "", wzName: "", miId: "" }); }
+      if (d.mi) return geh("missionen", { miId: d.mi });
+      if ("mineu" in d) {
+        const krit = [...document.querySelectorAll("[data-krit]")].map((x) => x.value.trim()).filter(Boolean).map((z) => {
+          let m; if ((m = z.match(/^datei\s+(\S+)$/i))) return { art: "datei", pfad: m[1] };
+          if ((m = z.match(/^(\S+)\s+enthaelt\s+(.+)$/i))) return { art: "enthaelt", pfad: m[1], muster: m[2] };
+          return { art: "befehl", befehl: z };
+        });
+        t.disabled = true;
+        try { const r = await mApi("/missionen", { agentId: $("#miAgent").value, projekt: $("#miProjekt").value, art: $("#miArt").value, ziel: $("#miZiel").value.trim(), anforderungen: $("#miAnf").value, kriterien: krit, maxIterationen: +$("#miMax").value || 6 }); toast("Mission gestartet: Project Doctor analysiert"); return geh("missionen", { miId: r.mission.id }); }
+        finally { t.disabled = false; }
+      }
+      if (d.mistopp) { if (!confirm("Mission stoppen?")) return; await mApi("/missionen/" + d.mistopp + "/stopp", {}); return zeichne(); }
+      if (d.miweiter) { await mApi("/missionen/" + d.miweiter + "/fortsetzen", { mehr: 3 }); toast("Fortgesetzt (3 weitere Iterationen)"); return zeichne(); }
       if (d.wz) return geh("werkzeuge", { wzName: d.wz });
       if ("fpspeichern" in d) { await mApi("/einstellungen", { profil: { beschreibung: $("#fpBeschr").value, oeffnungszeiten: $("#fpZeiten").value, sprachen: $("#fpSpr").value, kontakt: $("#fpKontakt").value, eskalation: $("#fpEsk").value, richtlinien: $("#fpRicht").value } }); await laden(); toast("Profil gespeichert"); return zeichne(); }
       if ("fwtext" in d) { await mApi("/firmenwissen", { titel: $("#fwTitel").value.trim() || "Notiz", text: $("#fwText").value }); toast("Gespeichert"); return zeichne(); }
