@@ -323,3 +323,36 @@ test("Phase 1: Gratis-Kontingent erschoepft -> Lauf pausiert (kein Fehler, kein 
   assert.strictEqual(aufrufe, 4, "keine wiederholten Versuche waehrend der Pause");
   assert.ok(e.auditLesen(mandant.id).some((a) => a.aktion === "lauf.pausiert_kontingent"));
 });
+
+test("Gratis-Modelle kurz ueberlastet: Lauf wartet geduldig statt abzubrechen, Protokoll nennt Anbieter", async () => {
+  let n = 0;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nx-ueberlast-"));
+  const e = createEngine({ dir, sandbox: { modus: "aus" }, modellWarteMs: [10, 10, 10, 10, 10, 10, 10, 10, 10], llm: async () => {
+    n++;
+    if (n >= 2 && n <= 7) throw Object.assign(new Error("Kein Modell hat geantwortet"), { voruebergehend: true, details: "gemini 429: zu viele Anfragen; groq 413: zu gross" });
+    return { text: JSON.stringify(n === 1 ? plan("a") : { fertig: true, ergebnis: "fertig nach Ueberlastung" }) };
+  } });
+  const { mandant } = e.mandantNeu({ name: "Ueberlast AG", demoDaten: false });
+  e.agentSpeichern(mandant.id, { name: "Uli", autonomie: 3, werkzeuge: {} }, "t");
+  const l0 = e.laufStarten(mandant.id, { agent: "Uli", ziel: "Trotz Ueberlastung fertig werden", stunden: 0.1 }, "t");
+  const l = await warteBis(e, mandant.id, l0.id, ["fertig", "fehler"], 10000);
+  assert.strictEqual(l.status, "fertig", l.fehler);
+  const w = l.log.filter((x) => x.typ === "warnung" && /ausgelastet/.test(x.x));
+  assert.strictEqual(w.length, 6, "jede Wartepause steht im Protokoll");
+  assert.ok(/gemini 429/.test(w[0].x), "Anbieter und Status sichtbar");
+});
+
+test("Gratis-Modelle dauerhaft weg: Abbruch nennt Anbieter und Grund", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nx-ueberlast2-"));
+  let n = 0;
+  const e = createEngine({ dir, sandbox: { modus: "aus" }, modellWarteMs: [5, 5], llm: async () => {
+    if (n++ === 0) return { text: JSON.stringify(plan("a")) };
+    throw Object.assign(new Error("Kein Modell hat geantwortet"), { voruebergehend: true, details: "groq 413: Request too large" });
+  } });
+  const { mandant } = e.mandantNeu({ name: "Weg AG", demoDaten: false });
+  e.agentSpeichern(mandant.id, { name: "Wim", autonomie: 3, werkzeuge: {} }, "t");
+  const l0 = e.laufStarten(mandant.id, { agent: "Wim", ziel: "Modelle sind weg", stunden: 0.1 }, "t");
+  const l = await warteBis(e, mandant.id, l0.id, ["fertig", "fehler"], 30000);
+  assert.strictEqual(l.status, "fehler");
+  assert.match(l.fehler, /groq 413/);
+});

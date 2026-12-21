@@ -1031,8 +1031,11 @@ function createEngine(opt) {
     if (v.kostenChf >= m.limits.kostenProTagChf) throw new Error("Kostenlimit pro Tag erreicht (CHF " + m.limits.kostenProTagChf + ")");
     if (l.zaehler.llm >= (a.limits.maxLlm || 120)) throw new Error("Limit KI-Aufrufe fuer diesen Lauf erreicht");
     if (!llmFn) throw new Error("Kein Modell angebunden");
-    let letzter;
-    for (let v2 = 0; v2 < 4; v2++) {
+    let letzter, voruebergehend = 0;
+    // Gratis-Anbieter sind oft kurz ueberlastet (zu viele Anfragen pro Minute). Dann geduldig warten
+    // (bis ca. 6 Minuten), statt den Lauf nach wenigen Sekunden abzubrechen.
+    const WARTE_VORUEBERGEHEND = opt.modellWarteMs || [5000, 10000, 20000, 30000, 45000, 60000, 60000, 60000, 60000];
+    for (let v2 = 0; v2 < 4 + voruebergehend; v2++) {
       if (z.abbruch) throw new Error("Gestoppt");
       try {
         // Abbruch und Zeitlimit gelten auch, wenn ein Anbieter das Signal ignoriert
@@ -1050,10 +1053,19 @@ function createEngine(opt) {
         return text;
       } catch (e) {
         if (e && e.code === "KONTINGENT") throw e;      // Router: Gratis-Kontingent/Freigabe fehlt -> Lauf pausiert (kein Bezahl-Fallback)
-        letzter = e; if (z.abbruch) throw new Error("Gestoppt"); await schlafe(Math.min(30000, 1500 * Math.pow(2, v2)), z.ctrl.signal);
+        letzter = e; if (z.abbruch) throw new Error("Gestoppt");
+        if (e && e.voruebergehend && voruebergehend < WARTE_VORUEBERGEHEND.length) {
+          const ms = WARTE_VORUEBERGEHEND[voruebergehend++];
+          log(l, "warnung", { x: "Gratis-Modelle gerade ausgelastet, warte " + Math.round(ms / 1000) + " s und versuche es erneut" + (e.details ? " (" + kurz(e.details, 160) + ")" : "") });
+          try { laufSpeichern(l); } catch (e2) {}
+          await schlafe(ms, z.ctrl.signal); continue;
+        }
+        if (e && e.voruebergehend) break;          // Geduld aufgebraucht
+
+        await schlafe(Math.min(30000, 1500 * Math.pow(2, v2)), z.ctrl.signal);
       }
     }
-    throw new Error("Modell nicht erreichbar: " + (letzter && letzter.message));
+    throw new Error("Modell nicht erreichbar: " + (letzter && letzter.message) + (letzter && letzter.details ? " (" + kurz(letzter.details, 300) + ")" : ""));
   }
 
   function verlaufAlsNachrichten(l) {

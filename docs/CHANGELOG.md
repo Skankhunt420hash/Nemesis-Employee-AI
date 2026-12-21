@@ -2,6 +2,11 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 21.12.2026: Erster echter KI-Lauf auf dem Server: Geduld bei überlasteten Gratis-Modellen
+- **Befund (echter Lauf, Werkstatt, Kai):** Das Modell arbeitete echt (Dateien geschrieben, u. a. `test/noteStore.test.js`), danach brach der Lauf nach ca. 10 s mit „Modell nicht erreichbar: Kein Modell hat geantwortet“ ab. Grund: Die Engine versuchte es nur 4× mit 1,5–6 s Abstand, während die Gratis-Anbieter wegen „zu viele Anfragen“ für 30–300 s gesperrt waren. Die Fehlermeldung nannte weder Anbieter noch Status.
+- **Behoben:** Antwortet vorübergehend kein Gratis-Modell (Router 503/429/5xx), wartet der Lauf jetzt geduldig (5 s, 10 s, 20 s, 30 s, 45 s, dann 4× 60 s, insgesamt ca. 6 Minuten) und arbeitet danach weiter. Jede Wartepause steht als Warnung im Protokoll, mit Anbieter und Status (z. B. „gemini 429“). Bricht er trotzdem ab, nennt die Meldung Anbieter und Grund. Kein Ausweichen auf bezahlte Modelle.
+- Tests: zwei neue Tests in `engine.test.js` (sechs Überlastungen hintereinander → Lauf wird fertig; dauerhaft weg → Abbruch mit Anbieter und Grund).
+
 ## 17.12.2026: Project Singularity Phase 2: Missionen („Finish My Project“)
 - **Neu:** `app/agenten/mission.js`. **Project Doctor** analysiert den Projektordner echt (Dateien, Sprachen, package.json, TODO/FIXME, Testdateien, npm install/build/test in der Sandbox). **Infinity Loop**: Lauf des Agenten → **Quality Guardian** prüft objektiv (Befehle in der Sandbox, Dateien, Inhalte) → bei Fehlern Reparaturauftrag mit den echten Prüfausgaben → bis alle Pflicht-Kriterien bestehen. „Abgeschlossen“ setzt nur der Guardian. Stopp bei Iterationslimit, Stagnation (dreimal dieselben Fehler), Notaus, gestopptem Lauf, fehlender Sandbox → „blockiert“/„gestoppt“. Fortsetzen nur durch den Menschen. Wiederaufnahme nach Neustart ohne doppelte Läufe.
 - Zentrale: Seite „Missionen“ (Art fertigstellen/Vision, Kriterien als Befehl/Datei/Inhalt, Guardian-Ergebnisse mit Beweis, Project-Doctor-Befunde, Iterationen, Stoppen/Weiterarbeiten).

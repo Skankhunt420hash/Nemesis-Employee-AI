@@ -1,6 +1,8 @@
 # Testbericht (tatsächliche Ergebnisse)
 
-**Letzter Lauf: 28.11.2026 (Worker-Verbindung).** `npm test`: **76 bestanden, 0 fehlgeschlagen, 5 übersprungen** (ohne `NX_ECHT_*`, `dockerd` und Playwright in diesem Lauf). `worker.test.js` zusätzlich mit `NX_ECHT_OPENHANDS_URL/KEY` gegen den echten Agent Server 1.64.0: 6/6.
+**21.12.2026:** `npm test` 112 bestanden / 0 fehlgeschlagen / 3 übersprungen (mit dockerd + Playwright), inkl. 2 neuen Tests „Gratis-Modelle überlastet“.
+
+**Letzter Lauf (Worker): 28.11.2026.** `npm test`: **76 bestanden, 0 fehlgeschlagen, 5 übersprungen** (ohne `NX_ECHT_*`, `dockerd` und Playwright in diesem Lauf). `worker.test.js` zusätzlich mit `NX_ECHT_OPENHANDS_URL/KEY` gegen den echten Agent Server 1.64.0: 6/6.
 
 Vorheriger Lauf: 24.11.2026 (nach Phase 2), 71 bestanden, 0 übersprungen (≈55 s).
 Umgebung: Node 22.23.5, Docker 29 (Image `node:22`), echter OpenHands Agent Server 1.64.0 (lokal), echtes OmniRoute 3.8.54 (headless, lokal).
