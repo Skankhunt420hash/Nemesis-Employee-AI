@@ -1,5 +1,7 @@
 # Testbericht (tatsächliche Ergebnisse)
 
+**22.12.2026:** `npm test` 119 bestanden / 0 fehlgeschlagen / 3 übersprungen, inkl. `deepseek.test.js` (7, Vertragstest; echter DeepSeek nicht getestet).
+
 **21.12.2026:** `npm test` 112 bestanden / 0 fehlgeschlagen / 3 übersprungen (mit dockerd + Playwright), inkl. 2 neuen Tests „Gratis-Modelle überlastet“.
 
 **Letzter Lauf (Worker): 28.11.2026.** `npm test`: **76 bestanden, 0 fehlgeschlagen, 5 übersprungen** (ohne `NX_ECHT_*`, `dockerd` und Playwright in diesem Lauf). `worker.test.js` zusätzlich mit `NX_ECHT_OPENHANDS_URL/KEY` gegen den echten Agent Server 1.64.0: 6/6.

@@ -34,6 +34,7 @@ const ANBIETER = {
   omniroute:  { name: "OmniRoute (Gateway)", kosten: "pro-modell", preisPruefung: "omniroute", limits: { rpm: 60, rpd: 5000 },
     hinweis: "Nur Katalog-Modelle mit Preis 0 von freigegebenen Anbieter-Praefixen (offizielle APIs) oder vom Admin bestaetigte eigene Modelle. 'auto'/Kombis und Modelle ohne Preis sind gesperrt." },
   lokal:      { name: "Lokales Modell (Ollama, LM Studio, OpenAI-kompatibel)", kosten: "lokal", limits: { rpm: 0, rpd: 0 }, hinweis: "Laeuft auf eigener Hardware: keine API-Kosten. Adresse unter Modelle & Kosten." },
+  deepseek:   { name: "DeepSeek", kosten: "bezahlt", limits: { rpm: 60, rpd: 5000 }, hinweis: "Immer kostenpflichtig (aufgeladenes Guthaben). Nur mit Freigabe, Tagesbudget und ausdruecklicher Wahl (Modell 'deepseek' oder 'deepseekpro')." },
   openai:     { name: "OpenAI", kosten: "bezahlt", limits: { rpm: 30, rpd: 1000 }, hinweis: "Immer kostenpflichtig. Nur mit Freigabe und ausdruecklicher Wahl." },
   anthropic:  { name: "Anthropic Claude", kosten: "bezahlt", limits: { rpm: 30, rpd: 1000 }, hinweis: "Immer kostenpflichtig (Kunden-Chat). Nur mit Freigabe." },
 };
@@ -312,7 +313,9 @@ function createRouter(opt) {
     };
   }
 
-  return { pruefe, klasse, kontingent, vorAufruf, nachAufruf, naechsteFreigabe, setze, verifiziere, verifiziereListe, status, faehigkeiten, omnirouteModelle, leistungSetzen,
+  /** Preis (CHF pro 1 Mio. Tokens) aus der Freigabe, fuer die Kostenschaetzung; null wenn keine Freigabe */
+  function preisFuer(anbieter, modell) { const f = freigabeFuer(anbieter, String(modell || "")); return f ? Number(f.chfPro1MTokens) || null : null; }
+  return { pruefe, klasse, kontingent, preisFuer, vorAufruf, nachAufruf, naechsteFreigabe, setze, verifiziere, verifiziereListe, status, faehigkeiten, omnirouteModelle, leistungSetzen,
     anfragen: (n) => anfragenLog.slice(-(n || 100)).reverse(), get modus() { return K.modus; }, get lokalUrl() { return K.lokalUrl || ""; },
     erlaubtAnbieter: (a, ctx) => { const k = ANBIETER[a]; if (!k) return false; if (k.kosten === "bezahlt") return K.modus === "premium" && !!(K.freigaben || []).find((f) => f.anbieter === a) && !!(ctx && ctx.explizit); return !(K.deaktiviert || {})[a]; },
     get konfig() { return JSON.parse(JSON.stringify(K)); } };

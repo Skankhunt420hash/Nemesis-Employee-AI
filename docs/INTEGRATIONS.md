@@ -47,6 +47,15 @@ Adress-Regel: `http://` nur für lokale/private Adressen (127.x, 10.x, 192.168.x
 | Sicherheit laut Doku | Das Gateway-Token ist ein **Betreiber-Schlüssel mit vollen Rechten**. HTTP sperrt standardmäßig `exec`, `shell`, `fs_write` usw. Nur loopback/privat betreiben. **Pro Kunde eigene Instanz** (keine geteilte Instanz für unabhängige Kunden). |
 | Getestet | ✅ Vertragstests (Gesundheit, Schutzprüfung, Browser-Profil erzwungen, interne URLs gesperrt, Freigaben). ❌ **BLOCKED: kein echtes Gateway**. Node 24 ist in der Entwicklungsumgebung nicht verfügbar (Download vom Sicherheitssystem blockiert). |
 
+## DeepSeek: kostenpflichtiges Modell (offizielle API)
+- Quelle: offizielle Doku `api-docs.deepseek.com` (Stand 22.12.2026, über Suchergebnisse gelesen; die Seiten selbst sind aus der Entwicklungsumgebung nicht erreichbar).
+- Endpunkt: `POST https://api.deepseek.com/chat/completions` (OpenAI-kompatibel), Modell-Liste `GET https://api.deepseek.com/models`, Auth `Authorization: Bearer <DEEPSEEK_API_KEY>`.
+- Modelle: `deepseek-flash` (DeepSeek-V4.1-Flash) und `deepseek-v4-pro`. Die alten Namen `deepseek-chat`/`deepseek-reasoner` werden abgeschaltet. JSON-Ausgabe wird unterstützt.
+- Preise (USD pro 1 Mio. Tokens, Nebenzeit/Hauptzeit): flash Eingabe 0.15/0.30, Ausgabe 0.60/1.20; v4-pro Eingabe 0.66/1.32, Ausgabe 1.98/3.96. Gleichzeitige Anfragen: 500 (Hauptzeit) bzw. 2500 (Nebenzeit).
+- Kosten: **immer kostenpflichtig** (aufgeladenes Guthaben). In NEMESIS nur mit PREMIUM-Modus, Freigabe (Muster z. B. `deepseek-*`, Tagesbudget, Preis) und ausdrücklicher Wahl des Modells `deepseek` oder `deepseekpro` beim Agenten. Nie automatischer Ersatz. Guthaben leer (402) oder Budget erreicht: weiter mit Gratis-Modellen.
+- Schlüssel: Lab → KI-Schlüssel (wird als `DEEPSEEK_API_KEY` in `.env` gespeichert, live geprüft über die Modell-Liste).
+- Test: Vertragstest gegen lokalen Testserver (`tests/deepseek.test.js`). Mit echtem DeepSeek: **nicht getestet** (kein Schlüssel in der Entwicklungsumgebung).
+
 ## Zusammenspiel (Ziel, ab Phase 2–5)
 ```
 Smartphone ─► NEMESIS Command Center (Zentrale) ─► Orchestrator (engine.js)

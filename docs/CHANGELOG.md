@@ -2,6 +2,13 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 22.12.2026: DeepSeek als kostenpflichtiges Modell (mit Budget-Grenze)
+- Neuer Anbieter **DeepSeek** (offizielle API, `deepseek-flash` und `deepseek-v4-pro`). Kostenpflichtig: nur im PREMIUM-Modus, mit Freigabe und Tagesbudget, und nur wenn ein Agent das Modell `deepseek` oder `deepseekpro` ausdrücklich gewählt hat. Nie automatischer Ersatz.
+- Guthaben leer (HTTP 402) → DeepSeek 15 Minuten pausiert, Agent arbeitet mit Gratis-Modellen weiter. Budget erreicht → ebenso.
+- Kostenschätzung der Aufträge nutzt jetzt den Preis aus der Freigabe (vorher pauschal CHF 10 pro 1 Mio. Tokens).
+- Schlüssel-Erkennung: DeepSeek-Schlüssel (`sk-` + 32 Zeichen) und Etikett „DeepSeek:“.
+- Tests: `tests/deepseek.test.js` (7 Tests). Echter DeepSeek-Aufruf: nicht getestet (kein Schlüssel hier).
+
 ## 21.12.2026: Erster echter KI-Lauf auf dem Server: Geduld bei überlasteten Gratis-Modellen
 - **Befund (echter Lauf, Werkstatt, Kai):** Das Modell arbeitete echt (Dateien geschrieben, u. a. `test/noteStore.test.js`), danach brach der Lauf nach ca. 10 s mit „Modell nicht erreichbar: Kein Modell hat geantwortet“ ab. Grund: Die Engine versuchte es nur 4× mit 1,5–6 s Abstand, während die Gratis-Anbieter wegen „zu viele Anfragen“ für 30–300 s gesperrt waren. Die Fehlermeldung nannte weder Anbieter noch Status.
 - **Behoben:** Antwortet vorübergehend kein Gratis-Modell (Router 503/429/5xx), wartet der Lauf jetzt geduldig (5 s, 10 s, 20 s, 30 s, 45 s, dann 4× 60 s, insgesamt ca. 6 Minuten) und arbeitet danach weiter. Jede Wartepause steht als Warnung im Protokoll, mit Anbieter und Status (z. B. „gemini 429“). Bricht er trotzdem ab, nennt die Meldung Anbieter und Grund. Kein Ausweichen auf bezahlte Modelle.
