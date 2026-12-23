@@ -1068,15 +1068,37 @@ function createEngine(opt) {
     throw new Error("Modell nicht erreichbar: " + (letzter && letzter.message) + (letzter && letzter.details ? " (" + kurz(letzter.details, 300) + ")" : ""));
   }
 
+  // Grosse Inhalte (Dateiinhalte, Ersetzungen) aelterer Schritte kuerzen: die Datei liegt im Projekt und
+  // kann mit datei_lesen geholt werden. So bleibt jede Anfrage klein genug fuer die Limits der Gratis-Modelle.
+  function kompaktArgs(a) {
+    const args = {};
+    for (const [k, v] of Object.entries(a || {})) args[k] = typeof v === "string" && v.length > 400 ? v.slice(0, 200) + " …[" + v.length + " Zeichen gekuerzt; steht in der Datei, bei Bedarf datei_lesen]" : v;
+    return args;
+  }
+  function kompaktAntwort(s) {
+    const j = jsonAus(s.antwort);
+    if (j && j.aktion && j.aktion.args && typeof j.aktion.args === "object") return JSON.stringify({ gedanke: kurz(j.gedanke || "", 300), aktion: { werkzeug: j.aktion.werkzeug, args: kompaktArgs(j.aktion.args) } });
+    // Gespeicherte Antwort ist gekuerzt (kein gueltiges JSON mehr): aus Werkzeug + Argumenten des Schritts neu bilden
+    if (s.werkzeug && s.args && typeof s.args === "object") return JSON.stringify({ aktion: { werkzeug: s.werkzeug, args: kompaktArgs(s.args) } });
+    return kurz(String(s.antwort || "").replace(/"([^"\\]|\\.){400,}/g, (m) => m.slice(0, 200) + " …[gekuerzt]"), 1200);
+  }
+  const KONTEXT_ZEICHEN = 24000;   // ca. 6000 Tokens Verlauf (+ Systemanweisung) -> passt auch in kleine Gratis-Limits
   function verlaufAlsNachrichten(l) {
-    // Kontext begrenzen: aeltere Schritte verdichten, letzte 10 voll
-    const v = l.verlauf, n = v.length, out = [];
-    out.push({ role: "user", content: "AUFTRAG: " + l.ziel + "\nZeitbudget: " + l.stunden + " Std (Ende: " + iso(l.deadline) + ")\n" + (l.plan.length ? "PLAN:\n" + l.plan.map((p, i) => (i + 1) + ". " + p).join("\n") : "") });
-    if (n > 10) out.push({ role: "user", content: "Fruehere Schritte (verdichtet):\n" + v.slice(0, n - 10).map((s) => "- " + (s.werkzeug || "?") + ": " + (s.ok ? "ok" : "FEHLER") + " " + kurz(s.kurz, 120)).join("\n") });
-    for (const s of v.slice(-10)) {
-      out.push({ role: "assistant", content: s.antwort });
-      out.push({ role: "user", content: "ERGEBNIS " + (s.werkzeug || "") + ":\n" + kurz(s.beobachtung, 6000) });
-    }
+    // Kontext begrenzen: aeltere Schritte verdichten, letzte 3 voll, davor bis zu 7 gekuerzt, Gesamtgroesse gedeckelt
+    const v = l.verlauf, n = v.length;
+    const kopf = { role: "user", content: "AUFTRAG: " + l.ziel + "\nZeitbudget: " + l.stunden + " Std (Ende: " + iso(l.deadline) + ")\n" + (l.plan.length ? "PLAN:\n" + l.plan.map((p, i) => (i + 1) + ". " + p).join("\n") : "") };
+    const schritt = (s, i) => {
+      const voll = i >= n - 3;
+      return [{ role: "assistant", content: voll ? s.antwort : kompaktAntwort(s) },
+        { role: "user", content: "ERGEBNIS " + (s.werkzeug || "") + ":\n" + kurz(s.beobachtung, voll ? 6000 : 1500) }];
+    };
+    let ab = Math.max(0, n - 10);
+    let teile = v.slice(ab).map((s, k) => schritt(s, ab + k));
+    const groesse = () => teile.reduce((x, t) => x + t[0].content.length + t[1].content.length, 0);
+    while (teile.length > 2 && groesse() > KONTEXT_ZEICHEN) { teile.shift(); ab++; }
+    const out = [kopf];
+    if (ab > 0) out.push({ role: "user", content: "Fruehere Schritte (verdichtet):\n" + v.slice(Math.max(0, ab - 40), ab).map((s) => "- " + (s.werkzeug || "?") + ": " + (s.ok ? "ok" : "FEHLER") + " " + kurz(s.kurz, 120)).join("\n") + (ab > 40 ? "\n(" + (ab - 40) + " aeltere Schritte ausgelassen)" : "") });
+    for (const t of teile) out.push(t[0], t[1]);
     const rest = Math.max(0, Math.round((l.deadline - jetzt()) / 60000));
     out.push({ role: "user", content: "Schritt " + (l.zaehler.schritte + 1) + ". Verbleibende Zeit: " + rest + " Min. Naechste Aktion als JSON." });
     return out;

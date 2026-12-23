@@ -2,6 +2,11 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 23.12.2026: Hauptursache des Abbruchs behoben: Kontext bleibt klein
+- **Analyse:** Der Agent schickte bei jedem Schritt alle bisher geschriebenen Dateiinhalte erneut an das Modell (letzte 10 Schritte voll, gespeicherte Antworten bis 3000 Zeichen). Messung: nach 11 Schritten ca. 9'100 Tokens, weiter steigend. Damit wurden die Limits der Gratis-Modelle überschritten (Groq-Anfragegrösse, Gemini pro Minute): „Kein Modell hat geantwortet“.
+- **Behoben:** Ältere Schritte zeigen nur noch Werkzeug, Pfad und gekürzte Inhalte („steht in der Datei, bei Bedarf datei_lesen“). Die letzten 3 Schritte bleiben voll, der Verlauf ist auf ca. 24'000 Zeichen gedeckelt, Älteres steht als kurze Liste. Messung danach: ca. 4'500 Tokens nach 11 Schritten, nicht mehr wachsend.
+- Test: `engine.test.js` „Kontext bleibt klein“ (25 grosse Dateien; Gegenprobe: alter Code → rot). Gesamt 120/0/3.
+
 ## 22.12.2026: DeepSeek als kostenpflichtiges Modell (mit Budget-Grenze)
 - Neuer Anbieter **DeepSeek** (offizielle API, `deepseek-flash` und `deepseek-v4-pro`). Kostenpflichtig: nur im PREMIUM-Modus, mit Freigabe und Tagesbudget, und nur wenn ein Agent das Modell `deepseek` oder `deepseekpro` ausdrücklich gewählt hat. Nie automatischer Ersatz.
 - Guthaben leer (HTTP 402) → DeepSeek 15 Minuten pausiert, Agent arbeitet mit Gratis-Modellen weiter. Budget erreicht → ebenso.

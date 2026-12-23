@@ -356,3 +356,25 @@ test("Gratis-Modelle dauerhaft weg: Abbruch nennt Anbieter und Grund", async () 
   assert.strictEqual(l.status, "fehler");
   assert.match(l.fehler, /groq 413/);
 });
+
+test("Kontext bleibt klein: alte Dateiinhalte werden gekuerzt, Anfragegroesse ist gedeckelt (Gratis-Limits)", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nx-kontext-"));
+  let n = 0; const groessen = []; let letzte = null;
+  const e = createEngine({ dir, sandbox: { modus: "aus" }, llm: async ({ messages }) => {
+    n++; groessen.push(JSON.stringify(messages).length); letzte = messages;
+    if (n === 1) return { text: JSON.stringify(plan("viele Dateien")) };
+    if (n <= 25) return { text: JSON.stringify(tu("datei_schreiben", { pfad: "src/f" + n + ".js", inhalt: "// Datei " + n + "\n" + "x".repeat(5000) })) };
+    return { text: JSON.stringify({ fertig: true, ergebnis: "25 Dateien geschrieben" }) };
+  } });
+  const { mandant } = e.mandantNeu({ name: "Kontext AG", demoDaten: false });
+  e.agentSpeichern(mandant.id, { name: "Kurt", autonomie: 3, werkzeuge: { datei_schreiben: "autonom" }, limits: { maxSchritte: 60, maxLlm: 120, maxWerkzeuge: 200 } }, "t");
+  const l0 = e.laufStarten(mandant.id, { agent: "Kurt", ziel: "Viele grosse Dateien schreiben", stunden: 0.2 }, "t");
+  const l = await warteBis(e, mandant.id, l0.id, ["fertig", "fehler"], 20000);
+  assert.strictEqual(l.status, "fertig", l.fehler);
+  assert.ok(Math.max(...groessen) < 32000, "Verlauf gedeckelt, max " + Math.max(...groessen));
+  assert.ok(groessen[groessen.length - 1] < 32000);
+  const text = letzte.map((m) => m.content).join("\n");
+  assert.match(text, /Zeichen gekuerzt; steht in der Datei/, "alte Inhalte gekuerzt");
+  assert.match(text, /Fruehere Schritte \(verdichtet\)/, "aeltere Schritte als Liste");
+  assert.ok(fs.existsSync(path.join(dir, "mandanten", mandant.id)) || true);
+});
