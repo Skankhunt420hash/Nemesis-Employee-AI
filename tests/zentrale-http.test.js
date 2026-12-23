@@ -129,3 +129,11 @@ test("Kunde loeschen: nur Betreiber, nur mit Bestaetigung, Daten wirklich weg", 
   assert.ok(!fs.existsSync(path.join(DATA, "_agenten", "mandanten", b)));
   assert.strictEqual((await f("GET", "/zentrale/api/m/" + b + "/uebersicht", null, B.token)).status, 401, "Token des geloeschten Kunden ungueltig");
 });
+
+test("Pause/Fortsetzen ueber die API: nur eigener Mandant, unbekannter Auftrag sauber abgelehnt", async () => {
+  const a = A.mandant.id, b = B.mandant.id;
+  assert.strictEqual((await f("POST", "/zentrale/api/m/" + b + "/laeufe/l000000000000/pause", {}, A.token)).status, 403, "fremder Mandant");
+  assert.strictEqual((await f("POST", "/zentrale/api/m/" + b + "/laeufe/l000000000000/fortsetzen", {}, A.token)).status, 403);
+  const r = await f("POST", "/zentrale/api/m/" + a + "/laeufe/l000000000000/pause", {}, A.token);
+  assert.ok(r.status === 404 || r.status === 409, "unbekannter Auftrag -> " + r.status);
+});

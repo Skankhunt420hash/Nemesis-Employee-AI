@@ -378,3 +378,50 @@ test("Kontext bleibt klein: alte Dateiinhalte werden gekuerzt, Anfragegroesse is
   assert.match(text, /Fruehere Schritte \(verdichtet\)/, "aeltere Schritte als Liste");
   assert.ok(fs.existsSync(path.join(dir, "mandanten", mandant.id)) || true);
 });
+
+test("Pause/Fortsetzen durch den Menschen: Zustand bleibt, Neustart haelt Pause, Fortsetzen macht ab dem naechsten Schritt weiter", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nx-pause-"));
+  let n = 0, frei = null;
+  const llm = async ({ signal }) => {
+    n++;
+    if (n === 1) return { text: JSON.stringify(plan("a", "b")) };
+    if (n === 2) return { text: JSON.stringify(tu("datei_schreiben", { pfad: "eins.txt", inhalt: "1" })) };
+    if (n === 3) return new Promise((ok, no) => { frei = ok; signal.addEventListener("abort", () => no(new Error("abgebrochen")), { once: true }); });   // haengt, bis pausiert wird
+    if (n === 4) return { text: JSON.stringify(tu("datei_schreiben", { pfad: "zwei.txt", inhalt: "2" })) };
+    return { text: JSON.stringify({ fertig: true, ergebnis: "beide Dateien" }) };
+  };
+  const e = createEngine({ dir, sandbox: { modus: "aus" }, llm });
+  const { mandant } = e.mandantNeu({ name: "Pause AG", demoDaten: false });
+  e.agentSpeichern(mandant.id, { name: "Paula", autonomie: 3, werkzeuge: { datei_schreiben: "autonom" } }, "t");
+  const l0 = e.laufStarten(mandant.id, { agent: "Paula", ziel: "Zwei Dateien schreiben mit Pause", stunden: 0.1 }, "t");
+  for (let i = 0; i < 200 && n < 3; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.strictEqual(n, 3, "haengt im dritten Modellaufruf");
+  assert.strictEqual(e.pausiere(mandant.id, l0.id, "Betreiber").status, "pausiert");
+  const p = await warteBis(e, mandant.id, l0.id, ["pausiert", "fehler", "gestoppt"], 5000);
+  assert.strictEqual(p.status, "pausiert", p.fehler);
+  assert.strictEqual(p.zaehler.schritte, 1, "erster Schritt bleibt erhalten");
+  assert.ok(p.log.some((x) => x.typ === "pause" && /Betreiber/.test(x.x)));
+  assert.strictEqual(e.aktive.length, 0, "pausierter Auftrag belegt keinen Platz");
+  assert.ok(e.auditLesen(mandant.id).some((a) => a.aktion === "lauf.pausiert"));
+  assert.throws(() => e.pausiere(mandant.id, l0.id, "Betreiber"), /Nur laufende/);
+  // Neustart: neue Engine auf denselben Daten -> bleibt pausiert, kein Modellaufruf
+  const n0 = n;
+  const e2 = createEngine({ dir, sandbox: { modus: "aus" }, llm });
+  e2.wiederaufnehmen();
+  await new Promise((r) => setTimeout(r, 300));
+  assert.strictEqual(e2.laufLaden(mandant.id, l0.id).status, "pausiert");
+  assert.strictEqual(n, n0, "nach Neustart kein ungewollter Weiterlauf");
+  // Fortsetzen
+  const dl = e2.laufLaden(mandant.id, l0.id).deadline;
+  await new Promise((r) => setTimeout(r, 30));
+  assert.strictEqual(e2.setzeFort(mandant.id, l0.id, "Betreiber").status, "wartet");
+  assert.ok(e2.laufLaden(mandant.id, l0.id).deadline > dl, "Pausenzeit verlaengert das Zeitbudget");
+  const l = await warteBis(e2, mandant.id, l0.id, ["fertig", "fehler"], 5000);
+  assert.strictEqual(l.status, "fertig", l.fehler);
+  assert.strictEqual(l.log.filter((x) => x.typ === "werkzeug").length, 2, "kein Schritt doppelt ausgefuehrt");
+  assert.ok(l.log.some((x) => x.typ === "start" && /ab Schritt 2/.test(x.x)));
+  const ordner = fs.readdirSync(path.join(dir, "mandanten", mandant.id), { recursive: true }).map(String);
+  assert.ok(ordner.some((f) => f.endsWith("eins.txt")) && ordner.some((f) => f.endsWith("zwei.txt")), "beide Dateien wirklich geschrieben");
+  assert.throws(() => e2.setzeFort(mandant.id, l0.id, "Betreiber"), /nicht pausiert/);
+  if (frei) frei({ text: "{}" });
+});

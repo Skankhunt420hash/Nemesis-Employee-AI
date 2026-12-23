@@ -168,7 +168,7 @@ const mApi = (p, b) => api("/m/" + S.tid + p, b);
 function toast(t, err) { const d = document.createElement("div"); d.className = "toast" + (err ? " err" : ""); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), err ? 6000 : 3000); }
 const zeit = (t) => { if (!t) return "–"; const d = new Date(t); return d.toLocaleDateString("de-CH", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" }); };
 const seit = (t) => { const s = Math.round((Date.now() - Date.parse(t)) / 1000); return s < 60 ? s + " s" : s < 3600 ? Math.round(s / 60) + " min" : s < 86400 ? Math.round(s / 3600) + " h" : Math.round(s / 86400) + " T"; };
-const STATUS = { laeuft: ["lauf", "Läuft"], wartet: ["lauf", "In Warteschlange"], wartet_freigabe: ["warn", "Wartet auf dich"], wartet_kontingent: ["warn", "Pausiert: Gratis-Kontingent"], fertig: ["ok", "Fertig"], fehler: ["err", "Fehler"], gestoppt: ["", "Gestoppt"],
+const STATUS = { laeuft: ["lauf", "Läuft"], wartet: ["lauf", "In Warteschlange"], wartet_freigabe: ["warn", "Wartet auf dich"], wartet_kontingent: ["warn", "Pausiert: Gratis-Kontingent"], pausiert: ["warn", "Pausiert"], fertig: ["ok", "Fertig"], fehler: ["err", "Fehler"], gestoppt: ["", "Gestoppt"],
   planung: ["lauf", "Plant"], pruefung: ["lauf", "Prüft Ergebnis"], abgebrochen: ["", "Abgebrochen"], offen: ["", "Offen"], uebersprungen: ["", "Übersprungen"],
   analyse: ["lauf", "Analyse"], arbeit: ["lauf", "Arbeitet"], abgeschlossen: ["ok", "Abgeschlossen"], blockiert: ["warn", "Blockiert"],
   entwurf: ["", "Entwurf"], getestet: ["warn", "Getestet · wartet auf Freigabe"], freigegeben: ["ok", "Freigegeben"] };
@@ -397,7 +397,7 @@ async function laufDetail() {
     ${l.freigabe.art === "frage" ? `<div class="mailtext">${esc(l.freigabe.frage)}</div><textarea class="e" id="frAntwort" style="margin-top:10px" placeholder="Deine Antwort"></textarea>` : `<div class="mut">${esc(l.freigabe.grund)}</div><pre class="code">${esc(JSON.stringify(l.freigabe.args, null, 2))}</pre><input class="e" id="frNotiz" placeholder="Notiz (optional)" style="margin-top:8px">`}
     <div class="zeile" style="margin-top:10px"><button class="knopf pri" data-frlauf="${l.id}" data-fr="ja" data-frid="${l.freigabe.id}">${l.freigabe.art === "frage" ? "Antworten" : "Freigeben & ausführen"}</button>${l.freigabe.art === "frage" ? "" : `<button class="knopf gefahr" data-frlauf="${l.id}" data-fr="nein" data-frid="${l.freigabe.id}">Ablehnen</button>`}</div></div>` : "";
   const rest = l.deadline ? Math.max(0, Math.round((l.deadline - Date.now()) / 60000)) : null;
-  return kopf("Auftrag · " + esc(l.agentName), esc(l.ziel), `<button class="knopf" data-zurueck>← Zurück</button>${["laeuft", "wartet", "wartet_freigabe", "wartet_kontingent"].includes(l.status) ? `<button class="knopf gefahr voll" data-stopp="${l.id}">■ Stoppen</button>` : ""}`) +
+  return kopf("Auftrag · " + esc(l.agentName), esc(l.ziel), `<button class="knopf" data-zurueck>← Zurück</button>${!l.eltern && ["laeuft", "wartet", "wartet_kontingent"].includes(l.status) ? `<button class="knopf" data-lpause="${l.id}">⏸ Pausieren</button>` : ""}${l.status === "pausiert" ? `<button class="knopf pri" data-lweiter="${l.id}">▶ Fortsetzen</button>` : ""}${["laeuft", "wartet", "wartet_freigabe", "wartet_kontingent", "pausiert"].includes(l.status) ? `<button class="knopf gefahr voll" data-stopp="${l.id}">■ Stoppen</button>` : ""}`) +
   `<div class="raster r4" style="margin-bottom:14px">
     <div class="karte kpi"><div class="lbl">Status</div><div style="margin-top:6px">${statusChip(l.status)}</div><div class="unter">${esc(l.phase)}</div></div>
     <div class="karte kpi"><div class="lbl">Schritte</div><div class="wert">${l.zaehler.schritte}</div><div class="unter">${l.zaehler.werkzeuge} Aktionen · ${l.zaehler.korrekturen} Korrekturen</div></div>
@@ -998,6 +998,8 @@ function binde() {
       if (d.pjabbruch) { if (!confirm("Projekt abbrechen? Laufende Aufgaben werden gestoppt.")) return; await mApi("/projekte/" + d.pjabbruch + "/abbrechen", {}); toast("Abgebrochen"); return zeichne(); }
       if ("stoppalle" in d) { if (confirm("Alle laufenden Aufträge dieses Kunden stoppen?")) { const r = await mApi("/stopp-alle", {}); toast(r.gestoppt + " gestoppt"); zeichne(); } return; }
       if (d.stopp) { await mApi("/laeufe/" + d.stopp + "/stopp", {}); toast("Gestoppt"); return zeichne(); }
+      if (d.lpause) { await mApi("/laeufe/" + d.lpause + "/pause", {}); toast("Pausiert. Fortsetzen jederzeit möglich."); return zeichne(); }
+      if (d.lweiter) { await mApi("/laeufe/" + d.lweiter + "/fortsetzen", {}); toast("Geht weiter"); return zeichne(); }
       if (d.tab) { S.tab = d.tab; return zeichne(); }
       if (d.fr) { const antwort = ($("#frAntwort") || {}).value, notiz = ($("#frNotiz") || {}).value; await mApi("/laeufe/" + d.frlauf + "/freigabe", { entscheid: d.fr, id: d.frid, antwort, notiz }); toast(d.fr === "ja" ? "Freigegeben" : "Abgelehnt"); await laden(); return zeichne(); }
       if (d.esenden) { const r = await mApi("/office/entwurf/" + d.esenden + "/senden", { text: $(`[data-etext="${d.esenden}"]`).value, betreff: $(`[data-ebetreff="${d.esenden}"]`).value }); toast(r.kanal === "demo" ? "Demo: protokolliert, nicht versendet" : "Gesendet an " + r.an); await laden(); return zeichne(); }

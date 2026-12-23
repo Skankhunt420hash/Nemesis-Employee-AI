@@ -176,6 +176,8 @@ function createHttp(engine, opt) {
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/feedback$/)) && POST) return sende(res, 200, engine.feedback(tid, x[1], await lies(req), A)), true;
       if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/autopilot$/)) && POST) return sende(res, 200, engine.autopilot(tid, x[1], await lies(req), A)), true;
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/stopp$/)) && POST) return sende(res, 200, engine.stoppe(tid, x[1], A)), true;
+      if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/pause$/)) && POST) return sende(res, 200, engine.pausiere(tid, x[1], A)), true;
+      if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/fortsetzen$/)) && POST) return sende(res, 200, engine.setzeFort(tid, x[1], A)), true;
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/freigabe$/)) && POST) return sende(res, 200, { lauf: engine.freigabeEntscheiden(tid, x[1], await lies(req), A) }), true;
       // Firmenwissen (Agent Factory): Import Text/HTML/Website/PDF/FAQ, Suche, Loeschen
       if (q === "/firmenwissen" && !POST) return sende(res, 200, { dokumente: engine._firmenwissen.liste(tid) }), true;

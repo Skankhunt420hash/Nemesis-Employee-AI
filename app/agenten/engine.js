@@ -961,7 +961,7 @@ function createEngine(opt) {
 
   async function ausfuehren(tid, id, kindVon) {
     let l = laufLaden(tid, id);
-    if (["fertig", "fehler", "gestoppt"].includes(l.status)) return l;
+    if (["fertig", "fehler", "gestoppt", "pausiert"].includes(l.status)) return l;
     if (l.status === "wartet_freigabe" && l.freigabe && !l.freigabe.entscheid) return l;
     if (aktive.has(id)) return l;
     const z = { tid, id, agentId: l.agentId, abbruch: false, kinder: new Set(), ctrl: new AbortController(), kind: !!kindVon };
@@ -980,13 +980,19 @@ function createEngine(opt) {
         if (!kindVon) kontingentWarter.set(id, { tid, ab });
         return l;
       }
+      if (z.pause) {     // vom Menschen pausiert: Zustand (Plan, Verlauf, Zaehler) bleibt, Fortsetzen jederzeit
+        l.status = "pausiert"; l.pausiertAm = jetzt(); l.pausiertVon = z.pause;
+        log(l, "pause", { x: "Pausiert von " + z.pause + ". Fortsetzen jederzeit moeglich." });
+        laufSpeichern(l); audit(tid, z.pause, "lauf.pausiert", { lauf: id });
+        return l;
+      }
       l = Object.assign(l, { status: z.abbruch ? "gestoppt" : "fehler", fehler: kurz(e.message, 500), ende: iso() });
       log(l, z.abbruch ? "stopp" : "fehler", { x: e.message });
       laufSpeichern(l);
       audit(tid, "system", z.abbruch ? "lauf.gestoppt" : "lauf.fehler", { lauf: id, grund: kurz(e.message, 200) });
     } finally {
       aktive.delete(id);
-      if (l.status !== "wartet_freigabe" && l.status !== "wartet_kontingent") {
+      if (l.status !== "wartet_freigabe" && l.status !== "wartet_kontingent" && l.status !== "pausiert") {
         _statistik(tid, l.agentId, (s) => { s.laeufe++; if (l.status === "fertig") s.erfolgreich++; s.werkzeuge += l.zaehler.werkzeuge; });
         if (!l.eltern) melde({ mandant: tid, lauf: id, status: l.status, agent: l.agentName, ziel: kurz(l.ziel, 120), ergebnis: kurz(l.ergebnis || l.fehler, 300) });
         if (!l.eltern && ["fertig", "fehler", "gestoppt"].includes(l.status)) { try { projekte.laufBeendet(tid, l); } catch (e) { console.warn("[projekte] " + e.message); } try { missionen.laufBeendet(tid, l); } catch (e) { console.warn("[mission] " + e.message); } }
@@ -1346,6 +1352,34 @@ function createEngine(opt) {
     for (const k of laeufeListe(tid).filter((x) => x.eltern === id && !["fertig", "fehler", "gestoppt"].includes(x.status))) stoppe(tid, k.id, akteur);
     return { ok: true, status: "gestoppt" };
   }
+  /** Pause durch den Menschen: laufender Schritt wird abgebrochen, Plan/Verlauf bleiben erhalten (Checkpoint = gespeicherter Lauf). */
+  function pausiere(tid, id, akteur) {
+    const l = laufLaden(tid, id);
+    if (l.eltern) throw Object.assign(new Error("Unterauftraege werden ueber den Hauptauftrag gesteuert"), { code: 409 });
+    if (!["laeuft", "wartet", "wartet_kontingent"].includes(l.status)) throw Object.assign(new Error("Nur laufende oder wartende Auftraege koennen pausiert werden (Status: " + l.status + ")"), { code: 409 });
+    if (laeufeListe(tid).some((x) => x.eltern === id && !["fertig", "fehler", "gestoppt"].includes(x.status))) throw Object.assign(new Error("Ein Unterauftrag laeuft noch. Erst abwarten oder stoppen."), { code: 409 });
+    const i = warteschlange.findIndex((x) => x.id === id); if (i >= 0) warteschlange.splice(i, 1);
+    kontingentWarter.delete(id);
+    const z = aktive.get(id);
+    if (z && z.tid === tid) { z.pause = kurz(akteur, 80); z.abbruch = true; try { z.ctrl.abort(); } catch (e) {} return { ok: true, status: "pausiert" }; }
+    l.status = "pausiert"; l.pausiertAm = jetzt(); l.pausiertVon = kurz(akteur, 80);
+    log(l, "pause", { x: "Pausiert von " + akteur + ". Fortsetzen jederzeit moeglich." }); laufSpeichern(l);
+    audit(tid, akteur, "lauf.pausiert", { lauf: id });
+    return { ok: true, status: "pausiert" };
+  }
+  function setzeFort(tid, id, akteur) {
+    if (GLOBAL.notaus) throw Object.assign(new Error("NOTAUS aktiv"), { code: 423 });
+    const m = mandantLaden(tid); if (m.gestoppt) throw Object.assign(new Error("Mandant ist gestoppt"), { code: 423 });
+    const l = laufLaden(tid, id);
+    if (l.status !== "pausiert") throw Object.assign(new Error("Auftrag ist nicht pausiert (Status: " + l.status + ")"), { code: 409 });
+    if (aktive.has(id)) throw Object.assign(new Error("Auftrag haelt gerade an, bitte kurz warten"), { code: 409 });
+    if (l.deadline && l.pausiertAm) l.deadline += Math.max(0, jetzt() - l.pausiertAm);   // Pausenzeit zaehlt nicht zum Zeitbudget
+    l.status = "wartet"; delete l.pausiertAm; delete l.pausiertVon;
+    log(l, "start", { x: "Fortgesetzt von " + akteur + " (ab Schritt " + (l.zaehler.schritte + 1) + ")" }); laufSpeichern(l);
+    audit(tid, akteur, "lauf.fortgesetzt", { lauf: id });
+    einreihen(tid, id);
+    return { ok: true, status: "wartet" };
+  }
   function stoppeAlle(tid, akteur) { let n = 0; for (const k of laeufeListe(tid)) if (!["fertig", "fehler", "gestoppt"].includes(k.status)) { stoppe(tid, k.id, akteur); n++; } return { gestoppt: n }; }
   function notaus(an, akteur) {
     GLOBAL.notaus = !!an; schreibJson(path.join(DIR, "global.json"), GLOBAL);
@@ -1578,7 +1612,7 @@ function createEngine(opt) {
     _automationen: automationen, automationenListe: automationen.liste, automationSetzen: automationen.setzen, automationLoeschen: automationen.loeschen,
     automationJetzt: (tid, id) => automationen.ausloesen(tid, id, "manuell", null),
     // Laeufe
-    laufStarten, laufLaden, laeufeListe, stoppe, stoppeAlle, notaus, freigabenListe, freigabeEntscheiden, wiederaufnehmen, get aktive() { return [...aktive.keys()]; },
+    laufStarten, laufLaden, laeufeListe, stoppe, pausiere, setzeFort, stoppeAlle, notaus, freigabenListe, freigabeEntscheiden, wiederaufnehmen, get aktive() { return [...aktive.keys()]; },
     get notausAn() { return !!GLOBAL.notaus; },
     // Projekte (Team-Auftraege)
     projektNeu: projekte.neu, projekteListe: projekte.liste, projektLaden: projekte.laden, projektFreigeben: projekte.freigeben,

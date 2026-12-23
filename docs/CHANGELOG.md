@@ -2,6 +2,11 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 23.12.2026: Super Agent Architecture: Bestandsaufnahme + Pause/Fortsetzen
+- **Bestandsaufnahme** aller 12 Phasen und 10 Abnahmetests: `docs/SUPER_AGENT_BESTAND.md` (was funktioniert, was teilweise, was fehlt, was blockiert ist).
+- **Neu: Pause und Fortsetzen durch den Menschen** (Phase 1). In der Auftragsansicht „⏸ Pausieren“ und „▶ Fortsetzen“. Der laufende Schritt wird abgebrochen, Plan und Verlauf bleiben erhalten. Ein pausierter Auftrag belegt keinen Platz, bleibt nach einem Neustart pausiert, und die Pausenzeit zählt nicht zum Zeitbudget. Fortsetzen macht ab dem nächsten Schritt weiter, ohne Schritte doppelt auszuführen. API: `POST /zentrale/api/m/<tid>/laeufe/<id>/pause` und `/fortsetzen`. Audit: `lauf.pausiert`, `lauf.fortgesetzt`.
+- Tests: `engine.test.js` (Pause mitten im Modellaufruf → Neustart → Fortsetzen), `zentrale-http.test.js` (nur eigener Mandant).
+
 ## 23.12.2026: Hauptursache des Abbruchs behoben: Kontext bleibt klein
 - **Analyse:** Der Agent schickte bei jedem Schritt alle bisher geschriebenen Dateiinhalte erneut an das Modell (letzte 10 Schritte voll, gespeicherte Antworten bis 3000 Zeichen). Messung: nach 11 Schritten ca. 9'100 Tokens, weiter steigend. Damit wurden die Limits der Gratis-Modelle überschritten (Groq-Anfragegrösse, Gemini pro Minute): „Kein Modell hat geantwortet“.
 - **Behoben:** Ältere Schritte zeigen nur noch Werkzeug, Pfad und gekürzte Inhalte („steht in der Datei, bei Bedarf datei_lesen“). Die letzten 3 Schritte bleiben voll, der Verlauf ist auf ca. 24'000 Zeichen gedeckelt, Älteres steht als kurze Liste. Messung danach: ca. 4'500 Tokens nach 11 Schritten, nicht mehr wachsend.

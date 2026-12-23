@@ -1,5 +1,7 @@
 # Testbericht (tatsächliche Ergebnisse)
 
+**23.12.2026 (2):** `npm test` 122 bestanden / 0 fehlgeschlagen / 3 übersprungen (neu: Pause/Fortsetzen, API-Mandantentrennung dafür).
+
 **23.12.2026:** `npm test` 120 bestanden / 0 fehlgeschlagen / 3 übersprungen (neu: Kontext-Deckel).
 
 **22.12.2026:** `npm test` 119 bestanden / 0 fehlgeschlagen / 3 übersprungen, inkl. `deepseek.test.js` (7, Vertragstest; echter DeepSeek nicht getestet).
