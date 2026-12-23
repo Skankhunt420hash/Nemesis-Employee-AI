@@ -10,7 +10,7 @@ Legende: ✅ bestanden (Test-Datei) · 🧪 bestanden mit Skript-Modell (Werkzeu
 | 02 | Fehlerhaftes Testprojekt analysieren, reparieren, Tests grün | 🧪 | `tests/mission.test.js` TEST 02 (Project Doctor + Reparaturauftrag mit echter Prüfausgabe) |
 | 03 | Mehrere Anforderungen ohne neue Nutzereingabe | 🧪 | `tests/mission.test.js` TEST 03 |
 | 04 | Neustart während der Ausführung, Wiederaufnahme ohne doppelte Seiteneffekte | 🧪 | `tests/mission.test.js` TEST 04; Projekte/Läufe: `projekte.test.js`, `engine.test.js` |
-| 05 | Erfahrung speichern, nach Neustart abrufen | ⏳ | Gedächtnis persistent (`ceo.test.js`: Erkenntnis), eigener Neustart-Test fehlt; strukturierte Gedächtnisarten (episodisch, prozedural …) ❌ |
+| 05 | Erfahrung speichern, nach Neustart abrufen | ✅ 🧪 | `tests/gehirn.test.js` TEST 05 (Gehirn: lernt aus echtem Lauf, Neustart, nächster Auftrag erhält die Erinnerungen; Gegenprobe rot) |
 | 06 | Agent entwickelt harmloses Tool, besteht Tests, wird registriert | 🧪 | `tests/werkzeugfabrik.test.js` |
 | 07 | Zwei Agenten tauschen Nachrichten und bearbeiten eine Aufgabe | ⏳ | Delegation und Projekte (`projekte.test.js`); strukturierte Nachrichtentypen (REQUEST/RESPONSE …) ❌ |
 | 08 | Agent Factory erzeugt Spezialagenten, der eine Testaufgabe ausführt | ⏳ | Generator (`generator.test.js`); Ausführung des erzeugten Agenten in einem Test fehlt |

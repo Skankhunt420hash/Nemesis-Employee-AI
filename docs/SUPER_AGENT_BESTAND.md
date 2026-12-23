@@ -54,7 +54,7 @@ Legende: **✅ funktioniert** (automatisch getestet) · **🧪 getestet mit Skri
 | Tool Forge (bauen, isoliert testen, Freigabe) | ✅ 🧪 (`werkzeugfabrik.test.js`) |
 
 ## Phase 6: Eternal Memory
-⏳: Gedächtnis pro Agent (persistent), Lektionen aus Feedback, Firmenwissen (Suche), Export pro Mandant. ❌: getrennte Ebenen (Projekt, Fehler, Strategien, Präferenzen), Bearbeiten/Löschen einzelner Einträge in der Oberfläche, Neustart-Test (Abnahme 05).
+✅ **neu 23.12.: Gehirn** (`app/agenten/gehirn.js`): Ebenen Wissen, Erfahrung, Strategien, Fehler & Lösungen, Vorlieben, Projektwissen; automatisches Lernen aus echten Läufen; Abruf nach Relevanz bei jedem Auftrag + Werkzeug `gehirn_fragen`; Schwärzen von Zugangsdaten; Bearbeiten/Löschen/Export in der Zentrale. Abnahme 05 bestanden (`gehirn.test.js`). Firmenwissen (Mandant) und Lektionen bleiben zusätzlich bestehen. Offen: Kurzzeitgedächtnis ist der Lauf-Kontext (kein eigener Speicher), semantische Suche nur über Stichworte (keine Embeddings).
 
 ## Phase 7: Evolution Engine und Academy
 ⏳: Verbesserung durch Gedächtnis und Lektionen (Ebene 1). ❌: Workflow-Optimierung mit Messung, Evaluation mit Standardaufgaben, Versionsvergleich. Modelltraining: **findet nicht statt** und wird nicht so bezeichnet.
@@ -97,5 +97,5 @@ Legende: **✅ funktioniert** (automatisch getestet) · **🧪 getestet mit Skri
 1. Echter Modell-Test des Coding-Agenten auf dem Server (Abnahme 1/10 mit echtem Modell).
 2. Agent DNA: versionierte Profile, Vergleich, Rollback (Phase 2/7).
 3. Agent Factory: fehlende Voraussetzungen prüfen und anzeigen (Sandbox, Schlüssel, Modell, Worker).
-4. Gedächtnisebenen mit Bearbeiten/Löschen und Neustart-Test (Phase 6, Abnahme 05).
+4. ~~Gedächtnisebenen~~ erledigt (Gehirn, 23.12.).
 5. Eigene Tests für Abnahme 3 und 9.

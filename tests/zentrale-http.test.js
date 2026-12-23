@@ -137,3 +137,25 @@ test("Pause/Fortsetzen ueber die API: nur eigener Mandant, unbekannter Auftrag s
   const r = await f("POST", "/zentrale/api/m/" + a + "/laeufe/l000000000000/pause", {}, A.token);
   assert.ok(r.status === 404 || r.status === 409, "unbekannter Auftrag -> " + r.status);
 });
+
+test("Gehirn ueber die API: eigener Agent ansehen/beibringen/bearbeiten/loeschen/exportieren, fremder Mandant 403", async () => {
+  const a = A.mandant.id;
+  const C = (await f("POST", Z + "/zentrale/api/mandanten", { name: "Gehirn Gamma", demo: true, agenten: ["developer"] })).j;   // B wurde oben geloescht
+  const b = C.mandant.id;
+  const agA = (await f("GET", "/zentrale/api/m/" + a + "/agenten", null, A.token)).j.agenten[0];
+  const agB = (await f("GET", "/zentrale/api/m/" + b + "/agenten", null, C.token)).j.agenten[0];
+  let r = await f("POST", "/zentrale/api/m/" + a + "/agenten/" + agA.id + "/gehirn", { art: "praeferenz", text: "Kunden immer per Du ansprechen" }, A.token);
+  assert.strictEqual(r.status, 200, r.t);
+  const id = r.j.eintrag.id;
+  r = await f("GET", "/zentrale/api/m/" + a + "/agenten/" + agA.id + "/gehirn?q=Du", null, A.token);
+  assert.strictEqual(r.j.eintraege.length, 1); assert.strictEqual(r.j.statistik.proArt.praeferenz, 1);
+  r = await f("POST", "/zentrale/api/m/" + a + "/agenten/" + agA.id + "/gehirn/" + id, { text: "Kunden immer per Du ansprechen, ausser Behoerden" }, A.token);
+  assert.strictEqual(r.status, 200); assert.match(r.j.eintrag.text, /Behoerden/);
+  r = await f("GET", "/zentrale/api/m/" + a + "/agenten/" + agA.id + "/gehirn/export", null, A.token);
+  assert.strictEqual(r.j.eintraege.length, 1);
+  assert.strictEqual((await f("GET", "/zentrale/api/m/" + b + "/agenten/" + agB.id + "/gehirn", null, A.token)).status, 403, "fremdes Gehirn");
+  assert.strictEqual((await f("POST", "/zentrale/api/m/" + b + "/agenten/" + agB.id + "/gehirn", { text: "Hack" }, A.token)).status, 403);
+  assert.strictEqual((await f("GET", "/zentrale/api/m/" + a + "/agenten/" + agB.id + "/gehirn", null, A.token)).status, 404, "Agent eines anderen Mandanten");
+  r = await f("POST", "/zentrale/api/m/" + a + "/agenten/" + agA.id + "/gehirn/" + id + "/loeschen", {}, A.token);
+  assert.strictEqual(r.status, 200); assert.strictEqual(r.j.geloescht, 1);
+});

@@ -2,6 +2,15 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 23.12.2026: Gehirn: wachsendes Langzeitgedächtnis für jeden Agenten (Phase 6)
+- **Neu:** `app/agenten/gehirn.js`. Jeder Agent hat ein dauerhaftes Gehirn mit sechs Arten: Wissen, Erfahrung, bewährtes Vorgehen, Fehler & Lösung, Vorlieben des Inhabers, Projektwissen. Ehrlich: Das Modell wird **nicht** trainiert, es lernt durch Memory (Ebene 1).
+- **Lernen automatisch** nach jedem Auftrag aus dem echten Verlauf, ohne zusätzlichen KI-Aufruf: gelöste Fehler, Erfolgsweg, Ergebnis/Projektstand, Scheitern. Infrastruktur-Fehler (Modell weg, Limit, Stopp) zählen nicht als Lektion. Feedback des Inhabers wird zur Vorliebe mit hoher Wichtigkeit. `gedaechtnis_merken` schreibt ins Gehirn (mit Art).
+- **Verstehen:** Bei jedem Auftrag ruft der Agent die passenden Erinnerungen ab (Stichwortsuche mit deutscher Stammform, Wichtigkeit, Bestätigungen, Aktualität, Projekt). Vorlieben gelten immer. Neues Werkzeug `gehirn_fragen` (nur eigenes Gehirn, lesen). Wer sich etwas merken darf, darf auch nachsehen.
+- **Wachsen:** Doppeltes wird zusammengelegt und stärkt die Erinnerung. Bis zu 3000 Einträge pro Agent, danach werden die unwichtigsten verdrängt. Das bisherige Gedächtnis wird automatisch übernommen.
+- **Sicherheit:** Schlüssel, Passwörter, Tokens und Private Keys werden vor dem Speichern geschwärzt. Mandantentrennung. Bearbeiten, Löschen, Leeren und Export nur über die menschliche API. Beim Löschen des Agenten wird auch das Gehirn gelöscht.
+- **Zentrale:** Avatar Studio → Reiter „🧠 Gehirn“ (Statistik, Suche, Etwas beibringen, Bearbeiten, Löschen, Export).
+- Tests: `tests/gehirn.test.js` (Einheit; **Abnahme 05**: lernt aus echtem Lauf → Neustart → nächster Auftrag hat die Erinnerungen; Infrastruktur-Fehler keine Lektion; Gegenprobe: Abruf bzw. Lernen abgeschaltet → rot), `zentrale-http.test.js` (API, fremder Mandant 403), `oberflaeche.test.js` (Gehirn-Reiter im Browser, 375 px ohne horizontales Scrollen).
+
 ## 23.12.2026: Super Agent Architecture: Bestandsaufnahme + Pause/Fortsetzen
 - **Bestandsaufnahme** aller 12 Phasen und 10 Abnahmetests: `docs/SUPER_AGENT_BESTAND.md` (was funktioniert, was teilweise, was fehlt, was blockiert ist).
 - **Neu: Pause und Fortsetzen durch den Menschen** (Phase 1). In der Auftragsansicht „⏸ Pausieren“ und „▶ Fortsetzen“. Der laufende Schritt wird abgebrochen, Plan und Verlauf bleiben erhalten. Ein pausierter Auftrag belegt keinen Platz, bleibt nach einem Neustart pausiert, und die Pausenzeit zählt nicht zum Zeitbudget. Fortsetzen macht ab dem nächsten Schritt weiter, ohne Schritte doppelt auszuführen. API: `POST /zentrale/api/m/<tid>/laeufe/<id>/pause` und `/fortsetzen`. Audit: `lauf.pausiert`, `lauf.fortgesetzt`.

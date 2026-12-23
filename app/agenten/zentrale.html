@@ -314,8 +314,24 @@ async function studio() {
   const E = ENTWURF, tab = S.tab || "identitaet";
   const alle = (await mApi("/agenten")).agenten.filter((x) => x.id !== E.id);
   const farben = ["#22E0FF", "#FF2D78", "#FFD23F", "#3DDC97", "#A78BFA", "#FF8A3D", "#E5E7EB"];
-  const tabs = [["identitaet", "Identität"], ["aussehen", "Avatar"], ["rechte", "Werkzeuge & Rechte"], ["wissen", "Wissen & Gedächtnis"], ["team", "Team & Limits"], ["mandat", "Mandat & Training"]];
+  const tabs = [["identitaet", "Identität"], ["aussehen", "Avatar"], ["rechte", "Werkzeuge & Rechte"], ["wissen", "Wissen & Gedächtnis"], ["team", "Team & Limits"], ["mandat", "Mandat & Training"]].concat(S.agentId !== "neu" ? [["gehirn", "🧠 Gehirn"]] : []);
   let body = "";
+  if (tab === "gehirn" && S.agentId !== "neu") {
+    const g = await mApi("/agenten/" + E.id + "/gehirn?q=" + encodeURIComponent(S.ghQ || "") + "&art=" + encodeURIComponent(S.ghArt || ""));
+    const AT = { wissen: "Wissen", erfahrung: "Erfahrung", strategie: "Vorgehen", fehler: "Fehler & Lösung", praeferenz: "Vorliebe", projekt: "Projekt" };
+    const st = g.statistik;
+    body = `<div class="hinweis">Das Gehirn wächst mit jedem Auftrag: ${esc(E.name)} lernt automatisch aus Erfolgen, gelösten Fehlern und deinem Feedback und ruft bei jedem neuen Auftrag die passenden Erinnerungen selbst ab. Das KI-Modell wird dabei nicht neu trainiert, das Wissen liegt in diesem Gehirn. Passwörter und Schlüssel werden automatisch geschwärzt.</div>
+    <div class="zeile" style="flex-wrap:wrap;gap:6px;margin:10px 0"><span class="chip pink">${st.gesamt} Erinnerungen</span><span class="chip">${st.gelerntAutomatisch} selbst gelernt</span><span class="chip">+${st.neuDieseWoche} diese Woche</span>${Object.entries(st.proArt).filter(([, n]) => n).map(([a, n]) => `<span class="chip">${esc(AT[a] || a)}: ${n}</span>`).join("")}</div>
+    <div class="raster r2"><div><label class="f">Suchen</label><input class="e" id="ghQ" value="${esc(S.ghQ || "")}" placeholder="z.B. Tests npm"></div>
+      <div><label class="f">Art</label><select class="e" id="ghArt"><option value="">alle</option>${Object.entries(AT).map(([k, t]) => `<option value="${k}" ${S.ghArt === k ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>
+    <div class="zeile" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="knopf klein" data-ghsuche>Suchen</button><button class="knopf klein" data-ghexport>⬇ Export</button>${st.gesamt ? '<button class="knopf klein gefahr" data-ghleeren>Gehirn leeren</button>' : ""}</div>
+    <div class="karte" style="margin-top:12px;padding:12px"><h4 style="margin:0 0 6px">Etwas beibringen</h4>
+      <div class="raster r2"><div><select class="e" id="ghNeuArt">${Object.entries(AT).map(([k, t]) => `<option value="${k}" ${k === "praeferenz" ? "selected" : ""}>${t}</option>`).join("")}</select></div><div></div></div>
+      <textarea class="e" id="ghNeuText" rows="2" style="margin-top:8px" placeholder="z.B. Wir schreiben Kunden immer in der Du-Form."></textarea><button class="knopf pri klein" style="margin-top:8px" data-ghneu>Merken</button></div>
+    ${g.eintraege.length ? g.eintraege.map((e) => `<div class="karte" style="margin-top:8px;padding:10px"><div class="zeile" style="gap:6px;flex-wrap:wrap"><span class="chip">${esc(AT[e.art] || e.art)}</span>${e.projekt ? `<span class="chip">${esc(e.projekt)}</span>` : ""}<span class="mut klein">Wichtigkeit ${e.wichtigkeit} · ${e.bestaetigt}× bestätigt · ${e.genutzt}× genutzt · ${zeit(e.zuletzt)}</span></div>
+      <textarea class="e" style="margin-top:6px" rows="2" data-ghtext="${e.id}">${esc(e.text)}</textarea>
+      <div class="zeile" style="gap:6px;margin-top:6px"><button class="knopf klein" data-ghspeichern="${e.id}">Speichern</button><button class="knopf klein gefahr" data-ghweg="${e.id}">Löschen</button></div></div>`).join("") : '<div class="leer" style="margin-top:10px">Noch leer. Das Gehirn füllt sich nach dem ersten Auftrag automatisch.</div>'}`;
+  }
   if (tab === "identitaet") body = `
     ${S.agentId === "neu" ? `<div class="karte" style="margin-bottom:14px;border-color:var(--lila)"><h3>✨ Agent aus Beschreibung</h3>
       <div class="mut klein">Beschreibe, was der Agent können soll. NEMESIS entwirft Rolle, Arbeitsweise, Werkzeuge und Rechte. Du prüfst alles und speicherst selbst.</div>
@@ -1001,6 +1017,12 @@ function binde() {
       if (d.lpause) { await mApi("/laeufe/" + d.lpause + "/pause", {}); toast("Pausiert. Fortsetzen jederzeit möglich."); return zeichne(); }
       if (d.lweiter) { await mApi("/laeufe/" + d.lweiter + "/fortsetzen", {}); toast("Geht weiter"); return zeichne(); }
       if (d.tab) { S.tab = d.tab; return zeichne(); }
+      if ("ghsuche" in d) { S.ghQ = $("#ghQ").value.trim(); S.ghArt = $("#ghArt").value; return zeichne(); }
+      if ("ghneu" in d) { const t = $("#ghNeuText").value.trim(); if (t.length < 3) return toast("Text fehlt", true); const r = await mApi("/agenten/" + ENTWURF.id + "/gehirn", { art: $("#ghNeuArt").value, text: t }); toast(r.zusammengelegt ? "Bekannt, Erinnerung verstärkt" : "Gemerkt"); return zeichne(); }
+      if (d.ghspeichern) { const ta = root.querySelector('[data-ghtext="' + d.ghspeichern + '"]'); await mApi("/agenten/" + ENTWURF.id + "/gehirn/" + d.ghspeichern, { text: ta.value }); toast("Gespeichert"); return zeichne(); }
+      if (d.ghweg) { if (!confirm("Diese Erinnerung löschen?")) return; await mApi("/agenten/" + ENTWURF.id + "/gehirn/" + d.ghweg + "/loeschen", {}); toast("Gelöscht"); return zeichne(); }
+      if ("ghleeren" in d) { if (prompt("Ganzes Gehirn löschen? Zur Bestätigung LEEREN eingeben:") !== "LEEREN") return; await mApi("/agenten/" + ENTWURF.id + "/gehirn/alle/loeschen", {}); toast("Gehirn geleert"); return zeichne(); }
+      if ("ghexport" in d) { const r = await mApi("/agenten/" + ENTWURF.id + "/gehirn/export"); const b = new Blob([JSON.stringify(r, null, 1)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "gehirn-" + (ENTWURF.name || "agent") + ".json"; a.click(); return; }
       if (d.fr) { const antwort = ($("#frAntwort") || {}).value, notiz = ($("#frNotiz") || {}).value; await mApi("/laeufe/" + d.frlauf + "/freigabe", { entscheid: d.fr, id: d.frid, antwort, notiz }); toast(d.fr === "ja" ? "Freigegeben" : "Abgelehnt"); await laden(); return zeichne(); }
       if (d.esenden) { const r = await mApi("/office/entwurf/" + d.esenden + "/senden", { text: $(`[data-etext="${d.esenden}"]`).value, betreff: $(`[data-ebetreff="${d.esenden}"]`).value }); toast(r.kanal === "demo" ? "Demo: protokolliert, nicht versendet" : "Gesendet an " + r.an); await laden(); return zeichne(); }
       if (d.everwerfen) { await mApi("/office/entwurf/" + d.everwerfen + "/verwerfen", {}); toast("Verworfen"); await laden(); return zeichne(); }

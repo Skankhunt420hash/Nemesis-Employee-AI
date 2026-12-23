@@ -304,6 +304,7 @@ const { createFabrik } = require("./werkzeugfabrik.js");
 const { createAutomationen } = require("./automationen.js");
 const { zipOrdner } = require("./zip.js");
 const { createFirmenwissen } = require("./firmenwissen.js");
+const { createGehirn } = require("./gehirn.js");
 const { createMissionen } = require("./mission.js");
 
 /* ---------------------------------------------------------------------
@@ -412,8 +413,10 @@ werkzeug("wissen_suchen", { art: "lesen", kategorie: "Gedaechtnis", text: "Durch
   } });
 werkzeug("firmenwissen_suchen", { art: "lesen", kategorie: "Gedaechtnis", liestFremdes: true, text: "Durchsucht das bestaetigte Firmenwissen des Unternehmens (Dokumente, Webseite, PDFs, FAQ) und liefert passende Abschnitte mit Quelle. Antworte Kunden nur mit Informationen, die hier stehen.", args: '{"frage":"Was kostet ein Damenhaarschnitt?"}',
   run: (c, a) => { const t = c.engine._firmenwissen.suchen(c.mandant.id, String(a.frage || ""), 5); return { treffer: t.map((x) => Object.assign({}, x, { text: kurz(x.text, 1500) })), hinweis: t.length ? "Nur diese Informationen sind bestaetigt." : "Nichts gefunden. Nichts erfinden: dem Kunden ehrlich sagen und an einen Menschen weiterleiten." }; } });
-werkzeug("gedaechtnis_merken", { art: "schreiben", kategorie: "Gedaechtnis", text: "Merkt sich eine Erkenntnis dauerhaft (fuer kuenftige Auftraege).", args: '{"notiz":"Kunde bevorzugt Du-Form"}',
-  run: (c, a) => { const t = kurz(a.notiz, 500); if (!t) throw new Error("notiz fehlt"); c.engine._gedaechtnis(c.mandant.id, c.agent.id, t, c.lauf.id); return { gemerkt: t }; } });
+werkzeug("gedaechtnis_merken", { art: "schreiben", kategorie: "Gedaechtnis", text: "Merkt sich etwas dauerhaft im eigenen Gehirn (fuer kuenftige Auftraege). art: wissen | erfahrung | strategie | fehler | projekt.", args: '{"notiz":"Kunde bevorzugt Du-Form","art":"wissen"}',
+  run: (c, a) => { const t = kurz(a.notiz, 500); if (!t) throw new Error("notiz fehlt"); const art = ["wissen", "erfahrung", "strategie", "fehler", "projekt"].includes(a.art) ? a.art : "wissen"; const r = c.engine._gedaechtnis(c.mandant.id, c.agent.id, t, c.lauf.id, art, c.lauf.projekt); return { gemerkt: t, art, zusammengelegt: !!(r && r.zusammengelegt) }; } });
+werkzeug("gehirn_fragen", { art: "lesen", kategorie: "Gedaechtnis", text: "Durchsucht das eigene Gehirn (Wissen, Erfahrungen, bewaehrte Vorgehensweisen, Fehler und Loesungen, Vorlieben des Inhabers, Projektwissen) nach passenden Erinnerungen.", args: '{"frage":"Tests schlagen fehl npm"}',
+  run: (c, a) => { const f = kurz(a.frage, 500); if (!f) throw new Error("frage fehlt"); const l = c.engine._gehirn.abrufen(c.mandant.id, c.agent.id, f, { n: 8, projekt: c.lauf.projekt }); return { treffer: l.length, erinnerungen: l.map((e) => ({ art: e.art, text: e.text, projekt: e.projekt || undefined, bestaetigt: e.bestaetigt })) }; } });
 
 werkzeug("aufgaben_liste", { art: "lesen", kategorie: "Office", text: "Zeigt die Aufgabenliste.", args: '{"status":"offen|erledigt|alle"}',
   run: (c, a) => { const o = c.engine._office(c.mandant.id); const s = a.status || "offen"; return { aufgaben: o.aufgaben.filter((x) => s === "alle" || x.status === s).slice(-100) }; } });
@@ -540,7 +543,7 @@ const VORLAGEN = {
     avatar: { form: "rund", farbe: "#22E0FF", akzent: "#FF2D78", frisur: 2, accessoire: "headset" }, autonomie: 1,
     werkzeuge: { posteingang: "autonom", mail_lesen: "autonom", mail_einordnen: "autonom", antwort_entwerfen: "autonom", antwort_senden: "bestaetigung",
       aufgaben_liste: "autonom", aufgabe_anlegen: "autonom", aufgabe_erledigen: "autonom", dokument_erstellen: "autonom", aktivitaet_auswerten: "autonom",
-      wissen_suchen: "autonom", gedaechtnis_merken: "autonom" },
+      wissen_suchen: "autonom", gedaechtnis_merken: "autonom", gehirn_fragen: "autonom" },
   },
   developer: {
     name: "Kai", rolle: "Software-Entwickler", fachgebiet: "Websites, Web-Apps, Node.js",
@@ -548,21 +551,21 @@ const VORLAGEN = {
     avatar: { form: "eckig", farbe: "#FFD23F", akzent: "#22E0FF", frisur: 1, accessoire: "brille" }, autonomie: 2,
     werkzeuge: { dateien_liste: "autonom", datei_lesen: "autonom", datei_schreiben: "autonom", datei_ersetzen: "autonom", datei_loeschen: "begrenzt",
       befehl: "autonom", pakete_installieren: "autonom", tests_ausfuehren: "autonom", build_ausfuehren: "autonom", version_speichern: "autonom",
-      vorschau_bereitstellen: "autonom", web_lesen: "lesen", wissen_suchen: "autonom", gedaechtnis_merken: "autonom", werkzeug_bauen: "autonom",
+      vorschau_bereitstellen: "autonom", web_lesen: "lesen", wissen_suchen: "autonom", gedaechtnis_merken: "autonom", gehirn_fragen: "autonom", werkzeug_bauen: "autonom",
       code_suchen: "autonom", git_importieren: "bestaetigung" },
   },
   researcher: {
     name: "Mira", rolle: "Researcherin", fachgebiet: "Recherche, Markt, Fakten pruefen",
     persoenlichkeit: { ton: "neugierig", stil: "belegt jede Aussage mit Quelle", eigenschaften: ["kritisch", "schnell"], antrieb: "Fakten statt Vermutungen." },
     avatar: { form: "rund", farbe: "#A78BFA", akzent: "#FFD23F", frisur: 3, accessoire: "lupe" }, autonomie: 2,
-    werkzeuge: { web_lesen: "autonom", wissen_suchen: "autonom", gedaechtnis_merken: "autonom", datei_schreiben: "begrenzt", datei_lesen: "autonom", dateien_liste: "autonom" },
+    werkzeuge: { web_lesen: "autonom", wissen_suchen: "autonom", gedaechtnis_merken: "autonom", gehirn_fragen: "autonom", datei_schreiben: "begrenzt", datei_lesen: "autonom", dateien_liste: "autonom" },
   },
   ceo: {
     name: "Victor", rolle: "CEO-Agent (Geschaeftsfuehrung)", fachgebiet: "Ziele, Prioritaeten, Planung, Team-Steuerung, Qualitaet, Berichte",
     persoenlichkeit: { ton: "klar, ruhig, verbindlich", stil: "denkt zuerst nach, entscheidet begruendet, prueft Ergebnisse", eigenschaften: ["vorausschauend", "verantwortungsvoll", "kundenorientiert", "gruendlich"], antrieb: "Die Ziele des Unternehmens erreichen, immer zum Wohl des Kunden." },
     avatar: { form: "schild", farbe: "#FFD23F", akzent: "#FF2D78", frisur: 1, accessoire: "krone" }, autonomie: 2,
     anweisungen: "Du fuehrst das Unternehmen im Auftrag des Inhabers. Arbeitsweise: Lage erfassen (Fakten mit Werkzeugen pruefen, nichts annehmen) -> Optionen abwaegen (Nutzen fuer den Kunden, Risiko, Aufwand) -> entscheiden und begruenden -> umsetzen oder delegieren -> Ergebnis pruefen -> berichten. Grosse Vorhaben als Projekt starten. Alles, was nach aussen geht, Geld kostet oder nicht rueckgaengig zu machen ist, legst du dem Inhaber zur Freigabe vor. Wenn dir Wissen oder ein Werkzeug fehlt, sag es offen und schlage vor, was du brauchst.",
-    werkzeuge: { projekt_starten: "autonom", projekt_status: "autonom", delegieren: "autonom", firmenwissen_suchen: "autonom", wissen_suchen: "autonom", gedaechtnis_merken: "autonom",
+    werkzeuge: { projekt_starten: "autonom", projekt_status: "autonom", delegieren: "autonom", firmenwissen_suchen: "autonom", wissen_suchen: "autonom", gedaechtnis_merken: "autonom", gehirn_fragen: "autonom",
       aufgaben_liste: "autonom", aufgabe_anlegen: "autonom", aufgabe_erledigen: "autonom", posteingang: "autonom", mail_lesen: "autonom", antwort_entwerfen: "autonom", antwort_senden: "bestaetigung",
       dokument_erstellen: "autonom", aktivitaet_auswerten: "autonom", web_lesen: "lesen", dateien_liste: "autonom", datei_lesen: "autonom" },
     mandat: { ziele: "", leitplanken: "Kein Geld ausgeben, nichts veroeffentlichen und nichts versenden ohne Freigabe des Inhabers.", kundenwohl: "ehrlich, fair, nichts versprechen, was nicht sicher ist", selbstpruefung: true, lernen: true },
@@ -573,13 +576,13 @@ const VORLAGEN = {
     avatar: { form: "rund", farbe: "#3DDC97", akzent: "#22E0FF", frisur: 3, accessoire: "headset" }, autonomie: 1,
     anweisungen: "Arbeitsweise:\n1. Anfrage lesen, Sprache und Anliegen erkennen, mit mail_einordnen kategorisieren (Frage, Termin, Bestellung, Reklamation, Sonstiges).\n2. Mit firmenwissen_suchen die Antwort im bestaetigten Firmenwissen suchen. Nur was dort steht, gilt als Fakt.\n3. Antwort in der Sprache des Kunden mit antwort_entwerfen erstellen und die Quelle im Gedanken nennen.\n4. Steht etwas NICHT im Firmenwissen: nichts erfinden, dem Kunden ehrlich sagen, dass ein Mitarbeiter sich meldet, und mit aufgabe_anlegen ein Ticket fuer einen Menschen anlegen.\n5. Rueckerstattungen, Zahlungen, Vertragsaenderungen, Kulanz, Rechtsfragen: nie selbst zusagen. Immer Ticket mit Titel 'FREIGABE NOETIG: ...' anlegen.\n6. Senden nur mit antwort_senden (braucht immer eine menschliche Freigabe).\n7. Am Ende kurz zusammenfassen: was beantwortet, welche Tickets, was offen.",
     werkzeuge: { firmenwissen_suchen: "autonom", wissen_suchen: "autonom", posteingang: "autonom", mail_lesen: "autonom", mail_einordnen: "autonom", antwort_entwerfen: "autonom",
-      antwort_senden: "bestaetigung", aufgaben_liste: "autonom", aufgabe_anlegen: "autonom", gedaechtnis_merken: "autonom" },
+      antwort_senden: "bestaetigung", aufgaben_liste: "autonom", aufgabe_anlegen: "autonom", gedaechtnis_merken: "autonom", gehirn_fragen: "autonom" },
   },
   manager: {
     name: "Leo", rolle: "Projektleiter", fachgebiet: "Planung, Delegation, Abnahme",
     persoenlichkeit: { ton: "klar", stil: "verteilt Arbeit und prueft Ergebnisse", eigenschaften: ["strukturiert", "fordernd"], antrieb: "Das Ziel in der Zeit erreichen." },
     avatar: { form: "schild", farbe: "#FF2D78", akzent: "#FFD23F", frisur: 0, accessoire: "krone" }, autonomie: 2,
-    werkzeuge: { delegieren: "autonom", dateien_liste: "autonom", datei_lesen: "autonom", datei_schreiben: "begrenzt", wissen_suchen: "autonom", gedaechtnis_merken: "autonom", tests_ausfuehren: "autonom" },
+    werkzeuge: { delegieren: "autonom", dateien_liste: "autonom", datei_lesen: "autonom", datei_schreiben: "begrenzt", wissen_suchen: "autonom", gedaechtnis_merken: "autonom", gehirn_fragen: "autonom", tests_ausfuehren: "autonom" },
   },
 };
 
@@ -822,12 +825,14 @@ function createEngine(opt) {
     const l = agentenLaden(tid); const a = l.find((x) => x.id === id); if (!a) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 });
     for (const [lid, z] of aktive) if (z.tid === tid && z.agentId === id) stoppe(tid, lid, akteur);
     schreibJson(datei(tid, "agenten.json"), l.filter((x) => x.id !== id)); audit(tid, akteur, "agent.geloescht", { agent: id, name: a.name });
+    gehirn.entfernen(tid, id);
     return { geloescht: id };
   }
-  function _gedaechtnis(tid, aid, text, laufId) {
+  function _gedaechtnis(tid, aid, text, laufId, art, projekt) {
     const l = agentenLaden(tid); const a = l.find((x) => x.id === aid); if (!a) return;
     a.gedaechtnis = (a.gedaechtnis || []).concat([{ t: iso(), text, lauf: laufId }]).slice(-100);
     schreibJson(datei(tid, "agenten.json"), l);
+    try { return gehirn.merken(tid, aid, { art: art || (/^Erkenntnis:/i.test(text) ? "erfahrung" : "wissen"), text, quelle: laufId ? "lauf:" + laufId : "", projekt: projekt || "" }, "agent:" + aid); } catch (e) { return null; }
   }
   function _statistik(tid, aid, f) { const l = agentenLaden(tid); const a = l.find((x) => x.id === aid); if (!a) return; a.statistik = a.statistik || { laeufe: 0, erfolgreich: 0, werkzeuge: 0 }; f(a.statistik); schreibJson(datei(tid, "agenten.json"), l); }
 
@@ -924,7 +929,7 @@ function createEngine(opt) {
       status: "wartet", phase: "planung", plan: [], analyse: "", log: [], verlauf: [], ergebnis: "", fehler: "",
       zaehler: { schritte: 0, werkzeuge: 0, llm: 0, tokens: 0, fehlerInFolge: 0, korrekturen: 0 }, fremdGelesen: !!b.fremd, freigabe: null, freigaben: [],
       // Rechte werden beim Start eingefroren. Delegation: Schnittmenge mit dem Auftraggeber.
-      rechte: eltern ? schnitt(eltern.rechte, a.werkzeuge) : Object.assign({}, a.werkzeuge),
+      rechte: eltern ? schnitt(eltern.rechte, mitGehirn(a.werkzeuge)) : mitGehirn(a.werkzeuge),
       autonomie: eltern ? Math.min(eltern.autonomie, a.autonomie) : a.autonomie,
       eltern: eltern ? eltern.id : null, tiefe: eltern ? (eltern.tiefe || 0) + 1 : 0, akteur,
     };
@@ -934,6 +939,8 @@ function createEngine(opt) {
     if (!eltern) einreihen(tid, id);
     return laufKurz(l);
   }
+  // Wer sich etwas merken darf, darf auch im eigenen Gehirn nachsehen (nur lesen, eigener Agent)
+  function mitGehirn(w) { const r = Object.assign({}, w || {}); if (r.gedaechtnis_merken && r.gedaechtnis_merken !== "aus" && r.gehirn_fragen === undefined) r.gehirn_fragen = "autonom"; return r; }
   function schnitt(eltern, kind) { const r = {}; for (const k of Object.keys(kind || {})) r[k] = strenger(modusOk((eltern || {})[k]), modusOk(kind[k])); return r; }
 
   const kontingentWarter = new Map();   // laufId -> { tid, ab }
@@ -995,6 +1002,7 @@ function createEngine(opt) {
       if (l.status !== "wartet_freigabe" && l.status !== "wartet_kontingent" && l.status !== "pausiert") {
         _statistik(tid, l.agentId, (s) => { s.laeufe++; if (l.status === "fertig") s.erfolgreich++; s.werkzeuge += l.zaehler.werkzeuge; });
         if (!l.eltern) melde({ mandant: tid, lauf: id, status: l.status, agent: l.agentName, ziel: kurz(l.ziel, 120), ergebnis: kurz(l.ergebnis || l.fehler, 300) });
+        if (["fertig", "fehler"].includes(l.status)) { try { const g = gehirn.lernenAusLauf(tid, l.agentId, l); if (g.length) { log(l, "gedanke", { x: "Gehirn: " + g.length + " Erinnerung" + (g.length === 1 ? "" : "en") + " gelernt (" + [...new Set(g.map((e) => e.art))].join(", ") + ")" }); laufSpeichern(l); } } catch (e) { console.warn("[gehirn] " + e.message); } }
         if (!l.eltern && ["fertig", "fehler", "gestoppt"].includes(l.status)) { try { projekte.laufBeendet(tid, l); } catch (e) { console.warn("[projekte] " + e.message); } try { missionen.laufBeendet(tid, l); } catch (e) { console.warn("[mission] " + e.message); } }
       }
       pumpe();
@@ -1015,7 +1023,7 @@ function createEngine(opt) {
       (a.lektionen || []).length ? "LEKTIONEN aus dem Training durch den Inhaber (beachte sie):\n" + a.lektionen.slice(-30).map((k) => "- " + (k.bewertung ? "[" + k.bewertung + "] " : "") + k.text).join("\n") : "",
       m.profil && (m.profil.beschreibung || m.profil.richtlinien) ? "Ueber das Unternehmen " + m.name + ":\n" + [m.profil.beschreibung, m.profil.oeffnungszeiten ? "Oeffnungszeiten: " + m.profil.oeffnungszeiten : "", m.profil.kontakt ? "Kontakt: " + m.profil.kontakt : "", m.profil.sprachen ? "Sprachen: " + m.profil.sprachen : ""].filter(Boolean).join("\n") +
         (m.profil.richtlinien ? "\nVERBINDLICHE Unternehmensrichtlinien:\n" + m.profil.richtlinien : "") + (m.profil.eskalation ? "\nWeiterleitung an Menschen: " + m.profil.eskalation : "") : "",
-      (a.gedaechtnis || []).length ? "Dein Gedaechtnis (fruehere Erkenntnisse):\n" + a.gedaechtnis.slice(-15).map((g) => "- " + g.text).join("\n") : "",
+      (() => { try { const t = gehirn.fuerPrompt(l.mandant, a.id, l.ziel, { projekt: l.projekt }); if (t) return t; } catch (e) {} return (a.gedaechtnis || []).length ? "Dein Gedaechtnis (fruehere Erkenntnisse):\n" + a.gedaechtnis.slice(-15).map((g) => "- " + g.text).join("\n") : ""; })(),
       "Du arbeitest selbststaendig an einem Auftrag, Schritt fuer Schritt, mit echten Werkzeugen. Jedes Werkzeug wird wirklich ausgefuehrt; du bekommst das echte Ergebnis.",
       "Deine Werkzeuge:\n" + (liste || "(keine)"),
       "Regeln:",
@@ -1512,6 +1520,7 @@ function createEngine(opt) {
     schreibJson(datei(tid, "agenten.json"), liste);
     l.feedback = { bewertung: bew, text, t: lektion.t, von: akteur }; laufSpeichern(l);
     audit(tid, akteur, "agent.lektion", { agent: a.id, lauf: l.id, bewertung: bew });
+    try { gehirn.merken(tid, a.id, { art: "praeferenz", wichtigkeit: 7, text: lektion.text, quelle: "feedback:" + l.id, projekt: l.projekt || "" }, "system"); } catch (e) {}
     return { lektion, lektionen: a.lektionen.length };
   }
   const AUTOPILOT_AUFTRAG = "FUEHRUNGSZYKLUS (Autopilot): 1) Lage pruefen: Posteingang, offene Aufgaben, laufende Projekte (projekt_status), Firmenwissen. 2) Gegen dein Mandat (Ziele, Kundenwohl, Leitplanken) die 1-3 wichtigsten Prioritaeten fuer heute festlegen. 3) Umsetzen: selbst erledigen, an dein Team delegieren oder ein Projekt starten (projekt_starten). 4) Ergebnisse abgeschlossener Projekte pruefen. 5) Kurzen Bericht fuer den Inhaber als Dokument erstellen: was erledigt, was entschieden, was braucht seine Freigabe, naechste Schritte.";
@@ -1526,6 +1535,7 @@ function createEngine(opt) {
   }
 
   /* ---------- Firmenwissen pro Mandant (firmenwissen.js) ---------- */
+  const gehirn = createGehirn({ datei, liesJson, schreibJson, audit, jetzt, altesGedaechtnis: (tid, aid) => { const x = agentHolen(tid, aid); return (x && x.gedaechtnis) || []; } });
   const firmenwissen = createFirmenwissen({ datei, liesJson, schreibJson, audit, webLesen: (u) => webLesenFn(u, { max: 400000 }) });
 
   /* ---------- Werkstatt: Mensch und Agent im selben Projektordner (Dateien, Terminal, Git-Import, ZIP) ---------- */
@@ -1628,7 +1638,12 @@ function createEngine(opt) {
     dokumentLesen: (tid, rel) => fs.readFileSync(sichererPfad(path.join(mDir(tid), "dokumente"), rel), "utf8"),
     vorschauDatei,
     // intern fuer Werkzeuge
-    _office, _officeAendern, _entwurfSenden, _gedaechtnis, _delegieren, _mandantDir: mDir,
+    _office, _officeAendern, _entwurfSenden, _gedaechtnis, _delegieren, _mandantDir: mDir, _gehirn: gehirn,
+    gehirnListe: (tid, aid, o) => { if (!agentHolen(tid, aid)) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 }); return gehirn.liste(tid, aid, o); },
+    gehirnMerken: (tid, aid, b, akteur) => { if (!agentHolen(tid, aid)) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 }); return gehirn.merken(tid, aid, { art: b.art, text: b.text, wichtigkeit: b.wichtigkeit || 5, projekt: b.projekt, quelle: "mensch" }, akteur); },
+    gehirnAendern: (tid, aid, id, b, akteur) => gehirn.aendern(tid, aid, id, b || {}, akteur),
+    gehirnLoeschen: (tid, aid, id, akteur) => gehirn.loeschen(tid, aid, id, akteur),
+    gehirnExport: (tid, aid) => { if (!agentHolen(tid, aid)) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 }); return gehirn.exportieren(tid, aid); },
     openclaw, openclawSetzen, openclawInfo, openclawStatus, selbstheilung, gesundheit,
     VORLAGEN, MODI, MODUS_TEXT, ARTEN, AUTONOMIE,
     werkzeugKatalog: () => Object.values(werkzeuge).map((w) => ({ braucht: w.braucht || null, name: w.name, art: w.art, kategorie: w.kategorie, text: w.text, liestFremdes: !!w.liestFremdes, immerFreigabe: !!w.immerFreigabe, timeoutSek: Math.round(w.timeoutMs / 1000) })),

@@ -174,6 +174,12 @@ function createHttp(engine, opt) {
         return sende(res, 200, { lauf: rest }), true;
       }
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/feedback$/)) && POST) return sende(res, 200, engine.feedback(tid, x[1], await lies(req), A)), true;
+      // Gehirn des Agenten (nur menschliche API): ansehen, suchen, eintragen, bearbeiten, loeschen, exportieren
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/gehirn$/)) && !POST) return sende(res, 200, engine.gehirnListe(tid, x[1], { q: String(url.searchParams.get("q") || ""), art: String(url.searchParams.get("art") || "") })), true;
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/gehirn$/)) && POST) return sende(res, 200, engine.gehirnMerken(tid, x[1], await lies(req), A)), true;
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/gehirn\/export$/)) && !POST) return sende(res, 200, engine.gehirnExport(tid, x[1])), true;
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/gehirn\/(g[0-9a-f]{12}|alle)\/loeschen$/)) && POST) return sende(res, 200, engine.gehirnLoeschen(tid, x[1], x[2], A)), true;
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/gehirn\/(g[0-9a-f]{12})$/)) && POST) return sende(res, 200, engine.gehirnAendern(tid, x[1], x[2], await lies(req), A)), true;
       if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/autopilot$/)) && POST) return sende(res, 200, engine.autopilot(tid, x[1], await lies(req), A)), true;
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/stopp$/)) && POST) return sende(res, 200, engine.stoppe(tid, x[1], A)), true;
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/pause$/)) && POST) return sende(res, 200, engine.pausiere(tid, x[1], A)), true;

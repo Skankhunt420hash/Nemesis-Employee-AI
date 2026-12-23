@@ -38,6 +38,19 @@ test("Avatar Studio: Rolle, Mandat und Selbstpruefung werden gespeichert; Feedba
     await pg.tap('[data-fb="schlecht"]'); await pg.waitForTimeout(500);
     const lek = e.agentHolen(tid, ceo.id).lektionen;
     assert.strictEqual(lek.length, 1); assert.match(lek[0].text, /Zahlen der Vorwoche/); assert.strictEqual(lek[0].bewertung, "schlecht");
+    // Gehirn: Feedback ist als Vorliebe im Gehirn, Erfolg als Erfahrung; Beibringen ueber die Oberflaeche; kein horizontales Scrollen
+    await pg.tap('.unten [data-seite="agenten"]'); await pg.waitForSelector("[data-agent]"); await pg.tap("[data-agent]");
+    await pg.waitForSelector('[data-tab="gehirn"]'); await pg.tap('[data-tab="gehirn"]'); await pg.waitForSelector("#ghNeuText");
+    const txt = await pg.textContent("main");
+    assert.match(txt, /Erinnerungen/); assert.match(txt, /Vorliebe/);
+    assert.ok(await pg.$('[data-ghtext]'), "Eintraege werden angezeigt");
+    await pg.fill("#ghNeuText", "Berichte immer mit einer Kurzfassung oben beginnen");
+    await pg.tap("[data-ghneu]"); await pg.waitForTimeout(500);
+    const g = e.gehirnListe(tid, ceo.id, { q: "Kurzfassung" });
+    assert.strictEqual(g.eintraege.length, 1, "ueber die Oberflaeche beigebracht");
+    assert.strictEqual(g.eintraege[0].art, "praeferenz");
+    const breit = await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    assert.strictEqual(breit, false, "kein horizontales Scrollen bei Handy-Breite");
   } finally { await browser.close(); srv.close(); }
   assert.deepStrictEqual(fehler, []);
 });
