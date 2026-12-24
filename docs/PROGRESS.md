@@ -86,6 +86,7 @@ Erfolgskriterien Phase 2:
 | 4-GB-Server | OpenHands/OpenClaw nicht auf dem Server | Oracle-Worker (DEPLOYMENT 2a), auf echter VM noch nicht getestet |
 
 ## Nächster Schritt (für eine neue Sitzung)
+**24.12.2026: Agent DNA fertig (Entwicklungsbranch, nicht deployt).** Nächster Schritt laut `docs/SUPER_AGENT_BESTAND.md`: Fabrik-Voraussetzungsprüfung (Phase 2), danach Abnahmetests 3/9.
 **24.12.2026: Gehirn + Pause/Fortsetzen deployt mit Freigabe: main = e2fec28.** Nächster Schritt: **Agent DNA** (versionierte Agentenprofile, Vergleich, Rollback; Phase 2/7, Abnahme 14).
 **23.12.2026: Auftrag „Super Agent Architecture“.** Bestandsaufnahme: `docs/SUPER_AGENT_BESTAND.md`. Erledigt: Pause/Fortsetzen (Phase 1, noch nicht deployt). Nächste Kernfunktionen laut Bestandsaufnahme: (1) echter Modell-Test auf dem Server, (2) Agent DNA mit Versionen und Rollback, (3) Factory prüft Voraussetzungen, (4) Gedächtnisebenen, (5) Tests für Abnahme 3 und 9.
 **23.12.2026: Kontext-Deckel + DeepSeek deployt mit Freigabe: main = fa8fdf1.** Nach Freigabe: Werkstatt-Test wiederholen.

@@ -26,7 +26,7 @@ Legende: **✅ funktioniert** (automatisch getestet) · **🧪 getestet mit Skri
 |---|---|---|
 | Profil aus Beschreibung (Rolle, Werkzeuge, Rechte, Modell) | ✅ 🧪 | `generator.js`, `generator.test.js` |
 | Fehlende Voraussetzungen anzeigen | ⏳ | Generator nennt unbekannte Werkzeuge; keine Prüfung, ob Sandbox, Schlüssel oder Modell vorhanden sind |
-| Versionierte Agent DNA | ❌ | Agentenprofile werden überschrieben, keine Versionen und kein Rollback |
+| Versionierte Agent DNA | ✅ neu 24.12. | `app/agenten/dna.js`: jede Änderung = Version, Aufträge merken ihre Version, Bilanz und Vergleich pro Version, Rückkehr (Gehirn bleibt). Reiter „🧬 DNA“. |
 | Eigene Arbeitsumgebung | ✅ | Projektordner pro Mandant/Projekt, Sandbox-Container pro Befehl |
 
 ## Phase 3: Premium Coding Agent (Vorlage „Kai“)
@@ -95,7 +95,7 @@ Legende: **✅ funktioniert** (automatisch getestet) · **🧪 getestet mit Skri
 
 ## Nächste fehlende Kernfunktionen (Reihenfolge)
 1. Echter Modell-Test des Coding-Agenten auf dem Server (Abnahme 1/10 mit echtem Modell).
-2. Agent DNA: versionierte Profile, Vergleich, Rollback (Phase 2/7).
+2. ~~Agent DNA~~ erledigt (24.12.).
 3. Agent Factory: fehlende Voraussetzungen prüfen und anzeigen (Sandbox, Schlüssel, Modell, Worker).
 4. ~~Gedächtnisebenen~~ erledigt (Gehirn, 23.12.).
 5. Eigene Tests für Abnahme 3 und 9.

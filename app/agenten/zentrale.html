@@ -314,8 +314,26 @@ async function studio() {
   const E = ENTWURF, tab = S.tab || "identitaet";
   const alle = (await mApi("/agenten")).agenten.filter((x) => x.id !== E.id);
   const farben = ["#22E0FF", "#FF2D78", "#FFD23F", "#3DDC97", "#A78BFA", "#FF8A3D", "#E5E7EB"];
-  const tabs = [["identitaet", "Identität"], ["aussehen", "Avatar"], ["rechte", "Werkzeuge & Rechte"], ["wissen", "Wissen & Gedächtnis"], ["team", "Team & Limits"], ["mandat", "Mandat & Training"]].concat(S.agentId !== "neu" ? [["gehirn", "🧠 Gehirn"]] : []);
+  const tabs = [["identitaet", "Identität"], ["aussehen", "Avatar"], ["rechte", "Werkzeuge & Rechte"], ["wissen", "Wissen & Gedächtnis"], ["team", "Team & Limits"], ["mandat", "Mandat & Training"]].concat(S.agentId !== "neu" ? [["gehirn", "🧠 Gehirn"], ["dna", "🧬 DNA"]] : []);
   let body = "";
+  if (tab === "dna" && S.agentId !== "neu") {
+    const d = await mApi("/agenten/" + E.id + "/dna");
+    let vg = "";
+    if (S.dnaVgl && S.dnaVgl.agent === E.id) {
+      const v = await mApi("/agenten/" + E.id + "/dna/vergleich?a=" + S.dnaVgl.a + "&b=" + S.dnaVgl.b);
+      const bil = (b) => b ? `${b.auftraege} Aufträge · ${b.erfolgsquote}% erfolgreich · Ø ${b.schritteSchnitt} Schritte` : "noch keine abgeschlossenen Aufträge";
+      vg = `<div class="karte" style="margin:12px 0;padding:12px;border-color:var(--lila)"><h4 style="margin:0 0 6px">Vergleich v${v.a.v} ↔ v${v.b.v}</h4>
+        <div class="klein">v${v.a.v}: ${esc(bil(v.a.bilanz))}<br>v${v.b.v}: ${esc(bil(v.b.bilanz))}</div><div class="hinweis klein" style="margin-top:8px">${esc(v.urteil)}</div>
+        ${v.unterschiede.length ? v.unterschiede.map((u) => `<div class="klein" style="margin-top:8px"><b>${esc(u.text)}</b>${u.werkzeuge ? "<br>" + u.werkzeuge.map((w) => `<span class="mono">${esc(w.werkzeug)}</span>: ${esc(w.a)} → ${esc(w.b)}`).join("<br>") : `<div class="mut" style="overflow-wrap:anywhere">v${v.a.v}: ${esc(u.a)}</div><div style="overflow-wrap:anywhere">v${v.b.v}: ${esc(u.b)}</div>`}</div>`).join("") : '<div class="mut klein" style="margin-top:8px">Keine Unterschiede in der DNA.</div>'}
+        <button class="knopf klein" style="margin-top:8px" data-dnavglzu>Schliessen</button></div>`;
+    }
+    body = `<div class="hinweis">Die DNA ist der Bauplan von ${esc(E.name)}: Rolle, Persönlichkeit, Anweisungen, Modell, Werkzeuge und Rechte, Autonomie, Team, Limits, Mandat, Wissen. Jede Änderung wird als neue Version gespeichert. Jeder Auftrag merkt sich seine Version, so siehst du, welche Version wirklich besser arbeitet. Das Gehirn bleibt bei einer Rückkehr erhalten.</div>
+    <div class="zeile" style="gap:6px;flex-wrap:wrap;margin:10px 0"><span class="chip pink">Aktuell: Version ${d.aktuell}</span><span class="chip">${d.versionen.length} Versionen</span></div>${vg}
+    ${d.versionen.map((x) => `<div class="karte" style="margin-top:8px;padding:10px"><div class="zeile" style="gap:6px;flex-wrap:wrap"><b>v${x.v}</b>${x.v === d.aktuell ? '<span class="chip ok">aktiv</span>' : ""}<span class="mut klein">${zeit(x.t)} · ${esc(x.von)}</span></div>
+      <div class="klein" style="margin-top:4px">${esc(x.grund)}</div>
+      <div class="mut klein" style="margin-top:4px">${x.bilanz.auftraege ? `${x.bilanz.auftraege} Aufträge · ${x.bilanz.erfolgsquote}% erfolgreich · Ø ${x.bilanz.schritteSchnitt} Schritte` : "noch keine abgeschlossenen Aufträge"} · ${x.faehigkeiten.length} Werkzeuge · Stufe ${x.autonomie} · Modell ${esc(x.modell || "auto")}</div>
+      ${x.v !== d.aktuell ? `<div class="zeile" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="knopf klein" data-dnavgl="${x.v}" data-dnamit="${d.aktuell}">Mit aktueller vergleichen</button><button class="knopf klein gefahr" data-dnazurueck="${x.v}">Zu dieser Version zurück</button></div>` : ""}</div>`).join("") || '<div class="leer">Noch keine Version. Sie entsteht beim nächsten Speichern oder Auftrag.</div>'}`;
+  }
   if (tab === "gehirn" && S.agentId !== "neu") {
     const g = await mApi("/agenten/" + E.id + "/gehirn?q=" + encodeURIComponent(S.ghQ || "") + "&art=" + encodeURIComponent(S.ghArt || ""));
     const AT = { wissen: "Wissen", erfahrung: "Erfahrung", strategie: "Vorgehen", fehler: "Fehler & Lösung", praeferenz: "Vorliebe", projekt: "Projekt" };
@@ -1017,6 +1035,9 @@ function binde() {
       if (d.lpause) { await mApi("/laeufe/" + d.lpause + "/pause", {}); toast("Pausiert. Fortsetzen jederzeit möglich."); return zeichne(); }
       if (d.lweiter) { await mApi("/laeufe/" + d.lweiter + "/fortsetzen", {}); toast("Geht weiter"); return zeichne(); }
       if (d.tab) { S.tab = d.tab; return zeichne(); }
+      if (d.dnavgl) { S.dnaVgl = { agent: ENTWURF.id, a: +d.dnavgl, b: +d.dnamit }; return zeichne(); }
+      if ("dnavglzu" in d) { S.dnaVgl = null; return zeichne(); }
+      if (d.dnazurueck) { if (!confirm("Zu Version " + d.dnazurueck + " zurückkehren? Das wird als neue Version gespeichert; Gehirn und Lektionen bleiben.")) return; const r = await mApi("/agenten/" + ENTWURF.id + "/dna/" + d.dnazurueck + "/wiederherstellen", {}); ENTWURF = null; S.dnaVgl = null; toast("Zurück zu v" + r.zurueckZu + " (jetzt v" + r.version + ")"); return zeichne(); }
       if ("ghsuche" in d) { S.ghQ = $("#ghQ").value.trim(); S.ghArt = $("#ghArt").value; return zeichne(); }
       if ("ghneu" in d) { const t = $("#ghNeuText").value.trim(); if (t.length < 3) return toast("Text fehlt", true); const r = await mApi("/agenten/" + ENTWURF.id + "/gehirn", { art: $("#ghNeuArt").value, text: t }); toast(r.zusammengelegt ? "Bekannt, Erinnerung verstärkt" : "Gemerkt"); return zeichne(); }
       if (d.ghspeichern) { const ta = root.querySelector('[data-ghtext="' + d.ghspeichern + '"]'); await mApi("/agenten/" + ENTWURF.id + "/gehirn/" + d.ghspeichern, { text: ta.value }); toast("Gespeichert"); return zeichne(); }

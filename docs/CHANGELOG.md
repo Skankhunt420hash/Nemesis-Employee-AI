@@ -2,6 +2,15 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 24.12.2026: Agent DNA: versionierte Agentenprofile (Phase 2/7, Abnahme 14)
+- **Neu:** `app/agenten/dna.js`. Die DNA eines Agenten umfasst Name, Rolle, Fachgebiet, Persönlichkeit, Anweisungen, Modell, Werkzeuge/Rechte, Autonomie, Team, Limits, Mandat, Wissensbasis und Aussehen. Jede Änderung erzeugt eine Version (mit Grund, z.B. „Geändert: Anweisungen, Werkzeuge & Rechte“). Speichern ohne Änderung erzeugt keine Version.
+- Jeder Auftrag merkt sich seine DNA-Version (`lauf.dna`). Pro Version gibt es eine **messbare Bilanz** aus echten Aufträgen (Anzahl, Erfolgsquote, Schritte im Schnitt).
+- **Vergleich** zweier Versionen Feld für Feld (Rechte einzeln). Ein Urteil gibt es erst ab 3 abgeschlossenen Aufträgen je Version.
+- **Rückkehr** zu einer früheren Version als neue Version (nichts geht verloren). Später hinzugekommene Rechte werden dabei wieder entzogen. Gehirn, Lektionen und Statistik bleiben.
+- Bestehende Agenten ohne Version bekommen beim nächsten Speichern oder Auftrag eine Erstfassung.
+- Nur menschliche API (`/agenten/<id>/dna`, `/dna/vergleich?a=&b=`, `/dna/<v>`, `/dna/<v>/wiederherstellen`), Mandantentrennung, Audit `agent.dna_rueckkehr`. Zentrale: Avatar Studio → Reiter „🧬 DNA“.
+- Tests: `tests/dna.test.js` (2; Gegenprobe ohne Versionierung → rot), API (fremder Mandant 403), Browser (Vergleich + Rückkehr, 375 px).
+
 ## 23.12.2026: Gehirn: wachsendes Langzeitgedächtnis für jeden Agenten (Phase 6)
 - **Neu:** `app/agenten/gehirn.js`. Jeder Agent hat ein dauerhaftes Gehirn mit sechs Arten: Wissen, Erfahrung, bewährtes Vorgehen, Fehler & Lösung, Vorlieben des Inhabers, Projektwissen. Ehrlich: Das Modell wird **nicht** trainiert, es lernt durch Memory (Ebene 1).
 - **Lernen automatisch** nach jedem Auftrag aus dem echten Verlauf, ohne zusätzlichen KI-Aufruf: gelöste Fehler, Erfolgsweg, Ergebnis/Projektstand, Scheitern. Infrastruktur-Fehler (Modell weg, Limit, Stopp) zählen nicht als Lektion. Feedback des Inhabers wird zur Vorliebe mit hoher Wichtigkeit. `gedaechtnis_merken` schreibt ins Gehirn (mit Art).

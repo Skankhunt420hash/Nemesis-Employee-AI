@@ -51,6 +51,17 @@ test("Avatar Studio: Rolle, Mandat und Selbstpruefung werden gespeichert; Feedba
     assert.strictEqual(g.eintraege[0].art, "praeferenz");
     const breit = await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     assert.strictEqual(breit, false, "kein horizontales Scrollen bei Handy-Breite");
+    // Agent DNA: Versionen sichtbar, Vergleich, Rueckkehr ueber die Oberflaeche
+    await pg.tap('[data-tab="dna"]'); await pg.waitForSelector("[data-dnazurueck]");
+    assert.match(await pg.textContent("main"), /Aktuell: Version/);
+    await pg.tap("[data-dnavgl]"); await pg.waitForSelector("[data-dnavglzu]");
+    assert.match(await pg.textContent("main"), /Vergleich v1/);
+    assert.strictEqual(await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, "DNA-Vergleich ohne horizontales Scrollen");
+    const vorher = e.dnaListe(tid, ceo.id).aktuell;
+    await pg.tap("[data-dnazurueck]"); await pg.waitForTimeout(600);
+    const nachher = e.dnaListe(tid, ceo.id);
+    assert.strictEqual(nachher.aktuell, vorher + 1); assert.match(nachher.versionen[0].grund, /Rueckkehr zu Version 1/);
+    assert.notStrictEqual(e.agentHolen(tid, ceo.id).rolle, "Geschaeftsfuehrer Salon", "Rolle wieder wie in Version 1");
   } finally { await browser.close(); srv.close(); }
   assert.deepStrictEqual(fehler, []);
 });

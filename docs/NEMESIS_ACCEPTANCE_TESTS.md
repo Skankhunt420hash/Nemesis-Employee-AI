@@ -19,7 +19,7 @@ Legende: ✅ bestanden (Test-Datei) · 🧪 bestanden mit Skript-Modell (Werkzeu
 | 11 | Ressourcenlimit erreicht → Auftrag pausiert | ✅ | `engine.test.js` (Kontingent-Pause), Tageslimits; Missionen: Iterationslimit → blockiert |
 | 12 | Mission Control zeigt echten Status und echte Daten | ⏳ | Zentrale (Aufträge, Projekte, Missionen, Freigaben, Audit) liest nur Backend-Daten; `mobil.test.js`, `oberflaeche.test.js`; eigener Datentreue-Test fehlt |
 | 13 | Bestehende Tools und 3D-Welt funktionieren | ✅ | `start-stack.test.js` (Welt-Route, Lab), alle 32 Werkzeuge erhalten |
-| 14 | Evolution Engine: zwei Agentenversionen vergleichen, Rollback | ❌ | versionierte Agentenprofile fehlen |
+| 14 | Evolution Engine: zwei Agentenversionen vergleichen, Rollback | ✅ 🧪 | `tests/dna.test.js` (Agent DNA: Versionen, Bilanz pro Version aus echten Aufträgen, Vergleich, Rückkehr; Gegenprobe rot), API + Browser |
 | 15 | Multiverse Thinking: zwei isolierte Lösungsansätze | ❌ | |
 | 16 | Projekt-Watcher erkennt Fehler und erzeugt Reparaturaufgabe | ❌ | Grundlage vorhanden (Automationen + Missionen) |
 | 17 | Company Genesis erzeugt echtes Produktartefakt ohne fiktive Umsätze | ❌ | |

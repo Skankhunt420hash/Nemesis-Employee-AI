@@ -305,6 +305,7 @@ const { createAutomationen } = require("./automationen.js");
 const { zipOrdner } = require("./zip.js");
 const { createFirmenwissen } = require("./firmenwissen.js");
 const { createGehirn } = require("./gehirn.js");
+const { createDna } = require("./dna.js");
 const { createMissionen } = require("./mission.js");
 
 /* ---------------------------------------------------------------------
@@ -815,6 +816,7 @@ function createEngine(opt) {
     if (!alt && l.length >= 50) throw Object.assign(new Error("Maximal 50 Agenten pro Mandant"), { code: 400 });
     const a = agentNormal(b, alt);
     if (l.some((x) => x.id !== a.id && x.name.toLowerCase() === a.name.toLowerCase())) throw Object.assign(new Error("Name existiert schon"), { code: 400 });
+    a.dnaVersion = dna.festhalten(tid, a, akteur, b._dnaGrund);     // Agent DNA: jede Aenderung ist eine Version
     const neu = alt ? l.map((x) => (x.id === a.id ? a : x)) : l.concat([a]);
     schreibJson(datei(tid, "agenten.json"), neu);
     const rechteGeaendert = !alt || JSON.stringify(alt.werkzeuge) !== JSON.stringify(a.werkzeuge) || alt.autonomie !== a.autonomie;
@@ -825,7 +827,7 @@ function createEngine(opt) {
     const l = agentenLaden(tid); const a = l.find((x) => x.id === id); if (!a) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 });
     for (const [lid, z] of aktive) if (z.tid === tid && z.agentId === id) stoppe(tid, lid, akteur);
     schreibJson(datei(tid, "agenten.json"), l.filter((x) => x.id !== id)); audit(tid, akteur, "agent.geloescht", { agent: id, name: a.name });
-    gehirn.entfernen(tid, id);
+    gehirn.entfernen(tid, id); dna.entfernen(tid, id);
     return { geloescht: id };
   }
   function _gedaechtnis(tid, aid, text, laufId, art, projekt) {
@@ -896,7 +898,7 @@ function createEngine(opt) {
   const laufLaden = (tid, id) => { const l = liesJson(laufDatei(tid, id), null); if (!l) throw Object.assign(new Error("Lauf nicht gefunden"), { code: 404 }); return l; };
   const laufSpeichern = (l) => { const f = laufDatei(l.mandant, l.id); schreibJson(f, l); laufKurzCache.delete(f); };
   const projektOrdner = (tid, projekt) => { const p = String(projekt); if (!/^[a-z0-9][a-z0-9_-]{1,40}$/.test(p)) throw new Error("Ungueltiger Projektname"); const d = path.join(mDir(tid), "projekte", p); fs.mkdirSync(d, { recursive: true }); return fs.realpathSync(d); };
-  function laufKurz(l) { return { id: l.id, agent: l.agentName, agentId: l.agentId, ziel: kurz(l.ziel, 200), status: l.status, erstellt: l.erstellt, ende: l.ende || null, schritte: l.zaehler.schritte, werkzeuge: l.zaehler.werkzeuge, llm: l.zaehler.llm, projekt: l.projekt, eltern: l.eltern || null, wartetAuf: l.freigabe ? l.freigabe.werkzeug : null, weiterAb: l.status === "wartet_kontingent" ? l.weiterAb : null, ergebnis: kurz(l.ergebnis || "", 300), vorschau: !!l.vorschau }; }
+  function laufKurz(l) { return { id: l.id, agent: l.agentName, agentId: l.agentId, ziel: kurz(l.ziel, 200), status: l.status, erstellt: l.erstellt, ende: l.ende || null, schritte: l.zaehler.schritte, werkzeuge: l.zaehler.werkzeuge, llm: l.zaehler.llm, projekt: l.projekt, dna: l.dna || null, eltern: l.eltern || null, wartetAuf: l.freigabe ? l.freigabe.werkzeug : null, weiterAb: l.status === "wartet_kontingent" ? l.weiterAb : null, ergebnis: kurz(l.ergebnis || "", 300), vorschau: !!l.vorschau }; }
   // Performance (Laufliste B2): Kurzform pro Datei im Speicher; neu gelesen wird nur, was sich geaendert hat (Zeit + Groesse).
   const laufKurzCache = new Map();   // Datei -> { mt, gr, k }
   function laeufeListe(tid) {
@@ -925,7 +927,7 @@ function createEngine(opt) {
     const projekt = b.projekt ? String(b.projekt) : id;
     projektOrdner(tid, projekt);
     const l = {
-      id, mandant: tid, agentId: a.id, agentName: a.name, ziel: kurz(ziel, 4000), stunden, projekt, erstellt: iso(), start: null, deadline: null, ende: null,
+      id, mandant: tid, agentId: a.id, agentName: a.name, dna: dna.aktuelle(tid, a.id) || dna.festhalten(tid, a, "system", "Erstfassung (uebernommen)"), ziel: kurz(ziel, 4000), stunden, projekt, erstellt: iso(), start: null, deadline: null, ende: null,
       status: "wartet", phase: "planung", plan: [], analyse: "", log: [], verlauf: [], ergebnis: "", fehler: "",
       zaehler: { schritte: 0, werkzeuge: 0, llm: 0, tokens: 0, fehlerInFolge: 0, korrekturen: 0 }, fremdGelesen: !!b.fremd, freigabe: null, freigaben: [],
       // Rechte werden beim Start eingefroren. Delegation: Schnittmenge mit dem Auftraggeber.
@@ -1535,6 +1537,19 @@ function createEngine(opt) {
   }
 
   /* ---------- Firmenwissen pro Mandant (firmenwissen.js) ---------- */
+  const dna = createDna({ datei, liesJson, schreibJson, audit, jetzt });
+  /** Rueckkehr zu einer frueheren DNA-Version (nur menschliche API). Gehirn, Lektionen, Statistik bleiben. */
+  function dnaWiederherstellen(tid, aid, v, akteur) {
+    const a = agentHolen(tid, aid); if (!a) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 });
+    const e = dna.version(tid, aid, v);
+    const b = Object.assign({ id: aid }, JSON.parse(JSON.stringify(e.dna)), { _dnaGrund: "Rueckkehr zu Version " + e.v });
+    for (const k of Object.keys(b)) if (b[k] === null) delete b[k];
+    const w = Object.assign({}, b.werkzeuge || {}); for (const k of Object.keys(a.werkzeuge || {})) if (!(k in w)) w[k] = "aus";   // spaeter hinzugekommene Rechte wieder entziehen
+    b.werkzeuge = w;
+    const neu = agentSpeichern(tid, b, akteur);
+    audit(tid, akteur, "agent.dna_rueckkehr", { agent: aid, zu: e.v, neueVersion: neu.dnaVersion });
+    return { agent: neu, version: neu.dnaVersion, zurueckZu: e.v };
+  }
   const gehirn = createGehirn({ datei, liesJson, schreibJson, audit, jetzt, altesGedaechtnis: (tid, aid) => { const x = agentHolen(tid, aid); return (x && x.gedaechtnis) || []; } });
   const firmenwissen = createFirmenwissen({ datei, liesJson, schreibJson, audit, webLesen: (u) => webLesenFn(u, { max: 400000 }) });
 
@@ -1639,6 +1654,10 @@ function createEngine(opt) {
     vorschauDatei,
     // intern fuer Werkzeuge
     _office, _officeAendern, _entwurfSenden, _gedaechtnis, _delegieren, _mandantDir: mDir, _gehirn: gehirn,
+    dnaListe: (tid, aid) => { if (!agentHolen(tid, aid)) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 }); return dna.liste(tid, aid, laeufeListe(tid)); },
+    dnaVergleich: (tid, aid, va, vb) => { if (!agentHolen(tid, aid)) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 }); return dna.vergleich(tid, aid, va, vb, laeufeListe(tid)); },
+    dnaVersion: (tid, aid, v) => { if (!agentHolen(tid, aid)) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 }); return dna.version(tid, aid, v); },
+    dnaWiederherstellen,
     gehirnListe: (tid, aid, o) => { if (!agentHolen(tid, aid)) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 }); return gehirn.liste(tid, aid, o); },
     gehirnMerken: (tid, aid, b, akteur) => { if (!agentHolen(tid, aid)) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 }); return gehirn.merken(tid, aid, { art: b.art, text: b.text, wichtigkeit: b.wichtigkeit || 5, projekt: b.projekt, quelle: "mensch" }, akteur); },
     gehirnAendern: (tid, aid, id, b, akteur) => gehirn.aendern(tid, aid, id, b || {}, akteur),

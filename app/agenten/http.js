@@ -174,6 +174,11 @@ function createHttp(engine, opt) {
         return sende(res, 200, { lauf: rest }), true;
       }
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/feedback$/)) && POST) return sende(res, 200, engine.feedback(tid, x[1], await lies(req), A)), true;
+      // Agent DNA: Versionen, Vergleich, Rueckkehr (nur menschliche API)
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/dna$/)) && !POST) return sende(res, 200, engine.dnaListe(tid, x[1])), true;
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/dna\/vergleich$/)) && !POST) return sende(res, 200, engine.dnaVergleich(tid, x[1], Number(url.searchParams.get("a")), Number(url.searchParams.get("b")))), true;
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/dna\/(\d{1,4})$/)) && !POST) return sende(res, 200, { version: engine.dnaVersion(tid, x[1], Number(x[2])) }), true;
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/dna\/(\d{1,4})\/wiederherstellen$/)) && POST) return sende(res, 200, engine.dnaWiederherstellen(tid, x[1], Number(x[2]), A)), true;
       // Gehirn des Agenten (nur menschliche API): ansehen, suchen, eintragen, bearbeiten, loeschen, exportieren
       if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/gehirn$/)) && !POST) return sende(res, 200, engine.gehirnListe(tid, x[1], { q: String(url.searchParams.get("q") || ""), art: String(url.searchParams.get("art") || "") })), true;
       if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/gehirn$/)) && POST) return sende(res, 200, engine.gehirnMerken(tid, x[1], await lies(req), A)), true;

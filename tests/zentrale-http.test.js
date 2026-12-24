@@ -159,3 +159,21 @@ test("Gehirn ueber die API: eigener Agent ansehen/beibringen/bearbeiten/loeschen
   r = await f("POST", "/zentrale/api/m/" + a + "/agenten/" + agA.id + "/gehirn/" + id + "/loeschen", {}, A.token);
   assert.strictEqual(r.status, 200); assert.strictEqual(r.j.geloescht, 1);
 });
+
+test("Agent DNA ueber die API: Versionen, Vergleich, Rueckkehr; fremder Mandant 403", async () => {
+  const a = A.mandant.id;
+  const ag = (await f("GET", "/zentrale/api/m/" + a + "/agenten", null, A.token)).j.agenten[0];
+  let r = await f("POST", "/zentrale/api/m/" + a + "/agenten", Object.assign({}, ag, { rolle: "Neue Rolle DNA" }), A.token);
+  assert.strictEqual(r.status, 200, r.t);
+  r = await f("GET", "/zentrale/api/m/" + a + "/agenten/" + ag.id + "/dna", null, A.token);
+  assert.strictEqual(r.status, 200, r.t); assert.ok(r.j.aktuell >= 2, JSON.stringify(r.j).slice(0, 200));
+  const akt = r.j.aktuell;
+  r = await f("GET", "/zentrale/api/m/" + a + "/agenten/" + ag.id + "/dna/vergleich?a=" + (akt - 1) + "&b=" + akt, null, A.token);
+  assert.ok(r.j.unterschiede.some((u) => u.feld === "rolle"));
+  r = await f("POST", "/zentrale/api/m/" + a + "/agenten/" + ag.id + "/dna/" + (akt - 1) + "/wiederherstellen", {}, A.token);
+  assert.strictEqual(r.status, 200, r.t); assert.strictEqual(r.j.version, akt + 1);
+  assert.notStrictEqual(r.j.agent.rolle, "Neue Rolle DNA");
+  const C = (await f("POST", Z + "/zentrale/api/mandanten", { name: "DNA Delta", demo: true, agenten: ["office"] })).j;
+  assert.strictEqual((await f("GET", "/zentrale/api/m/" + a + "/agenten/" + ag.id + "/dna", null, C.token)).status, 403);
+  assert.strictEqual((await f("POST", "/zentrale/api/m/" + a + "/agenten/" + ag.id + "/dna/1/wiederherstellen", {}, C.token)).status, 403);
+});

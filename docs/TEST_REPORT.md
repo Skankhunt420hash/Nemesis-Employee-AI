@@ -1,5 +1,7 @@
 # Testbericht (tatsächliche Ergebnisse)
 
+**24.12.2026:** `npm test` 129 bestanden / 0 fehlgeschlagen / 3 übersprungen (neu: `dna.test.js` 2, DNA-API, DNA-Reiter im Browser).
+
 **23.12.2026 (3):** `npm test` 126 bestanden / 0 fehlgeschlagen / 3 übersprungen (neu: `gehirn.test.js` 3, Gehirn-API, Gehirn-Reiter im Browser).
 
 **23.12.2026 (2):** `npm test` 122 bestanden / 0 fehlgeschlagen / 3 übersprungen (neu: Pause/Fortsetzen, API-Mandantentrennung dafür).
