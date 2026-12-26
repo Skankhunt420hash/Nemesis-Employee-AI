@@ -174,6 +174,9 @@ function createHttp(engine, opt) {
         return sende(res, 200, { lauf: rest }), true;
       }
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/feedback$/)) && POST) return sende(res, 200, engine.feedback(tid, x[1], await lies(req), A)), true;
+      // Voraussetzungspruefung: gespeicherter Agent (GET) oder Entwurf (POST, z.B. aus dem Generator)
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/voraussetzungen$/)) && !POST) return sende(res, 200, engine.voraussetzungen(tid, { id: x[1] })), true;
+      if (q === "/agenten/voraussetzungen" && POST) return sende(res, 200, engine.voraussetzungen(tid, await lies(req, 2 * 1048576))), true;
       // Agent DNA: Versionen, Vergleich, Rueckkehr (nur menschliche API)
       if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/dna$/)) && !POST) return sende(res, 200, engine.dnaListe(tid, x[1])), true;
       if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/dna\/vergleich$/)) && !POST) return sende(res, 200, engine.dnaVergleich(tid, x[1], Number(url.searchParams.get("a")), Number(url.searchParams.get("b")))), true;

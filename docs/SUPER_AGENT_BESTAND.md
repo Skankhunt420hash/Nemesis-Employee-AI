@@ -25,7 +25,7 @@ Legende: **✅ funktioniert** (automatisch getestet) · **🧪 getestet mit Skri
 | Baustein | Stand | Nachweis |
 |---|---|---|
 | Profil aus Beschreibung (Rolle, Werkzeuge, Rechte, Modell) | ✅ 🧪 | `generator.js`, `generator.test.js` |
-| Fehlende Voraussetzungen anzeigen | ⏳ | Generator nennt unbekannte Werkzeuge; keine Prüfung, ob Sandbox, Schlüssel oder Modell vorhanden sind |
+| Fehlende Voraussetzungen anzeigen | ✅ 🧪 neu 26.12. | `engine.voraussetzungen()`: KI-Modell (echte Prüfung des Servers: Schlüssel, Kosten-Gate, Modus), Docker-Sandbox, OpenClaw, SMTP, Firmenwissen, Team, Freigaben, Notaus, gestoppter Kunde; mit Abhilfe. Karte „Startklar?“ im Avatar Studio (auch für Generator-Entwürfe). `voraussetzungen.test.js` |
 | Versionierte Agent DNA | ✅ neu 24.12. | `app/agenten/dna.js`: jede Änderung = Version, Aufträge merken ihre Version, Bilanz und Vergleich pro Version, Rückkehr (Gehirn bleibt). Reiter „🧬 DNA“. |
 | Eigene Arbeitsumgebung | ✅ | Projektordner pro Mandant/Projekt, Sandbox-Container pro Befehl |
 

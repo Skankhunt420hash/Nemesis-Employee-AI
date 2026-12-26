@@ -177,3 +177,20 @@ test("Agent DNA ueber die API: Versionen, Vergleich, Rueckkehr; fremder Mandant 
   assert.strictEqual((await f("GET", "/zentrale/api/m/" + a + "/agenten/" + ag.id + "/dna", null, C.token)).status, 403);
   assert.strictEqual((await f("POST", "/zentrale/api/m/" + a + "/agenten/" + ag.id + "/dna/1/wiederherstellen", {}, C.token)).status, 403);
 });
+
+test("Voraussetzungen ueber die API (echte Modellpruefung des Servers): ohne KI-Schluessel ehrlich 'fehlt'", async () => {
+  const a = A.mandant.id;
+  const ag = (await f("GET", "/zentrale/api/m/" + a + "/agenten", null, A.token)).j.agenten[0];
+  let r = await f("GET", "/zentrale/api/m/" + a + "/agenten/" + ag.id + "/voraussetzungen", null, A.token);
+  assert.strictEqual(r.status, 200, r.t);
+  const km = r.j.punkte.find((x) => x.punkt === "KI-Modell");
+  assert.ok(km && km.status !== "info", "Server prueft das Modell wirklich: " + JSON.stringify(km));
+  if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) { assert.strictEqual(km.status, "fehlt"); assert.match(km.abhilfe, /KI-Schluessel/); }
+  r = await f("POST", "/zentrale/api/m/" + a + "/agenten/voraussetzungen", { name: "Entwurf", modell: "deepseekpro", werkzeuge: { befehl: "autonom" } }, A.token);
+  assert.strictEqual(r.status, 200, r.t);
+  const dm = r.j.punkte.find((x) => x.punkt === "KI-Modell");
+  assert.strictEqual(dm.status, "warnung", "bezahltes Modell ohne Schluessel/Freigabe: " + JSON.stringify(dm));
+  assert.ok(r.j.punkte.find((x) => x.punkt === "Sandbox"));
+  const C = (await f("POST", Z + "/zentrale/api/mandanten", { name: "VS Epsilon", demo: true, agenten: ["office"] })).j;
+  assert.strictEqual((await f("GET", "/zentrale/api/m/" + a + "/agenten/" + ag.id + "/voraussetzungen", null, C.token)).status, 403);
+});

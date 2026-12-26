@@ -2,6 +2,14 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 26.12.2026: Agent Factory: Voraussetzungsprüfung „Startklar?“ (Phase 2)
+- **Neu:** `engine.voraussetzungen(tid, agent|entwurf)` prüft nur, was der Agent wirklich braucht, und sagt ehrlich, was fehlt (mit Abhilfe):
+  - **KI-Modell:** Echte Prüfung durch den Server (`modellBereit` in `nemesis-app.js`): gratis Anbieter mit Schlüssel vorhanden? Gewähltes Modell hat Schlüssel? Kostenpflichtig, aber nicht freigegeben? Modus aus?
+  - **Sandbox:** nur für Werkzeuge, die tatsächlich in der Sandbox laufen (aus dem Werkzeug-Code ermittelt).
+  - **Dienste und Umfeld:** OpenClaw (Browser/Computer), E-Mail-Versand (SMTP/Demo), Firmenwissen, Team zum Delegieren, Werkzeuge mit Freigabe, Notaus, gestoppter Kunde.
+- API: `GET /agenten/<id>/voraussetzungen`, `POST /agenten/voraussetzungen` (Entwurf). Zentrale: Karte „Startklar?“ oben im Avatar Studio, auch für Entwürfe aus „✨ Agent aus Beschreibung“.
+- Tests: `tests/voraussetzungen.test.js` (2), API mit echter Modellprüfung (Gegenprobe: Prüfung abgeklemmt → rot), Browser.
+
 ## 24.12.2026: Agent DNA: versionierte Agentenprofile (Phase 2/7, Abnahme 14)
 - **Neu:** `app/agenten/dna.js`. Die DNA eines Agenten umfasst Name, Rolle, Fachgebiet, Persönlichkeit, Anweisungen, Modell, Werkzeuge/Rechte, Autonomie, Team, Limits, Mandat, Wissensbasis und Aussehen. Jede Änderung erzeugt eine Version (mit Grund, z.B. „Geändert: Anweisungen, Werkzeuge & Rechte“). Speichern ohne Änderung erzeugt keine Version.
 - Jeder Auftrag merkt sich seine DNA-Version (`lauf.dna`). Pro Version gibt es eine **messbare Bilanz** aus echten Aufträgen (Anzahl, Erfolgsquote, Schritte im Schnitt).

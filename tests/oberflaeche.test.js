@@ -25,7 +25,10 @@ test("Avatar Studio: Rolle, Mandat und Selbstpruefung werden gespeichert; Feedba
     pg.on("pageerror", (x) => fehler.push(x.message)); pg.on("dialog", (d) => d.accept());
     await pg.goto("http://127.0.0.1:" + srv.address().port + "/zentrale"); await pg.waitForSelector("main h1");
     await pg.tap('.unten [data-seite="agenten"]'); await pg.waitForSelector("[data-agent]"); await pg.tap("[data-agent]");
-    await pg.waitForSelector('[data-feld="rolle"]'); await pg.fill('[data-feld="rolle"]', "Geschaeftsfuehrer Salon");
+    await pg.waitForSelector('[data-feld="rolle"]');
+    await pg.waitForSelector("[data-startklar]"); assert.match(await pg.textContent("[data-startklar]"), /Startklar\?/);
+    assert.match(await pg.textContent("[data-startklar]"), /Team/, "Voraussetzungen sichtbar");
+    await pg.fill('[data-feld="rolle"]', "Geschaeftsfuehrer Salon");
     await pg.tap('[data-tab="mandat"]'); await pg.waitForSelector('[data-md="ziele"]');
     await pg.fill('[data-md="ziele"]', "Mehr Terminbuchungen"); await pg.uncheck('[data-md="lernen"]');
     await pg.tap("[data-speichern]"); await pg.waitForTimeout(600);

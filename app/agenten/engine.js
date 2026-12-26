@@ -1537,6 +1537,46 @@ function createEngine(opt) {
   }
 
   /* ---------- Firmenwissen pro Mandant (firmenwissen.js) ---------- */
+  /** Voraussetzungspruefung (Agent Factory): Was braucht dieser Agent, und ist es wirklich da? Liefert Punkte mit ok|fehlt|warnung|info. */
+  function voraussetzungen(tid, b) {
+    const m = mandantLaden(tid);
+    const a = b && b.id && !b.werkzeuge ? agentHolen(tid, b.id) : agentNormal(Object.assign({ name: (b && b.name) || "Entwurf" }, b || {}), b && b.id ? agentHolen(tid, b.id) : null);
+    if (!a) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 });
+    const an = Object.entries(a.werkzeuge || {}).filter(([k, v]) => v && v !== "aus" && werkzeuge[k]).map(([k]) => k);
+    const punkte = [], P = (status, punkt, text, abhilfe, wz) => punkte.push({ status, punkt, text, abhilfe: abhilfe || "", werkzeuge: wz || [] });
+    // 1) KI-Modell
+    if (opt.modellBereit) { const r = opt.modellBereit(a.modell || "auto"); P(r.ok ? "ok" : (a.modell && a.modell !== "auto" ? "warnung" : "fehlt"), "KI-Modell", r.text, r.abhilfe); }
+    else P("info", "KI-Modell", "Wird erst beim Auftrag geprueft (keine Modellverwaltung angebunden)");
+    // 2) Sandbox fuer Terminal/Software
+    const sbWz = an.filter((k) => /sandbox\./.test(String(werkzeuge[k].run)));
+    if (sbWz.length) sandbox.modus === "docker" ? P("ok", "Sandbox", "Docker-Sandbox bereit (isoliert, ohne Netz)", "", sbWz)
+      : sandbox.modus === "prozess" ? P("warnung", "Sandbox", "Nur unsichere Prozess-Sandbox (Entwicklung)", "Docker auf dem Server einrichten", sbWz)
+      : P("fehlt", "Sandbox", "Keine Docker-Sandbox: diese Werkzeuge sind gesperrt", "Docker auf dem Server installieren (Systemstatus zeigt den Stand)", sbWz);
+    // 3) Externe Dienste (OpenClaw)
+    const ocWz = an.filter((k) => werkzeuge[k].braucht);
+    if (ocWz.length) { const k = ocKonfig(); const ok = !!(k.url && k.aktiv && (!k.mandanten.length || k.mandanten.includes(tid)));
+      P(ok ? "ok" : "fehlt", "Browser/Computer (OpenClaw)", ok ? "OpenClaw verbunden" : "OpenClaw ist nicht verbunden oder fuer diesen Kunden nicht freigegeben", ok ? "" : "Zentrale → Integrationen → OpenClaw verbinden (eigenes Geraet noetig)", ocWz); }
+    // 4) E-Mail-Versand
+    if (an.includes("antwort_senden")) m.politik.demo ? P("info", "E-Mail-Versand", "Demo-Kunde: Antworten werden nur protokolliert, nicht versendet", "", ["antwort_senden"])
+      : m.smtp ? P("ok", "E-Mail-Versand", "SMTP eingerichtet (" + kurz(m.smtp.host || "", 60) + "); jede Mail braucht deine Freigabe", "", ["antwort_senden"])
+      : P("fehlt", "E-Mail-Versand", "Kein SMTP eingerichtet: Antworten werden nicht versendet", "Zentrale → Kunde → E-Mail (SMTP) einrichten", ["antwort_senden"]);
+    // 5) Firmenwissen
+    if (an.includes("firmenwissen_suchen")) { const n = firmenwissen.liste(tid).length;
+      P(n ? "ok" : "warnung", "Firmenwissen", n ? n + " Dokument(e) vorhanden" : "Noch kein Firmenwissen: der Agent kann Kundenfragen nicht belegen", n ? "" : "Zentrale → Firmenwissen: Website oder Dokument importieren", ["firmenwissen_suchen"]); }
+    // 6) Team
+    const teamWz = an.filter((k) => k === "delegieren" || k === "projekt_starten");
+    if (teamWz.length) { const andere = agentenLaden(tid).filter((x) => x.id !== a.id && (!(a.team || []).length || a.team.includes(x.id)));
+      P(andere.length ? "ok" : "fehlt", "Team", andere.length ? andere.length + " Agent(en) im Team: " + andere.slice(0, 5).map((x) => x.name).join(", ") : "Kein anderer Agent, an den delegiert werden kann", andere.length ? "" : "Weitere Agenten anlegen oder im Reiter Team auswaehlen", teamWz); }
+    // 7) Freigaben erreichbar
+    const frWz = an.filter((k) => werkzeuge[k].immerFreigabe || (a.werkzeuge[k] === "bestaetigung"));
+    if (frWz.length) P("info", "Freigaben", frWz.length + " Werkzeug(e) warten auf deine Freigabe (Zentrale oder Telegram)", "", frWz);
+    // 8) Grundsaetzliches
+    if (!an.length) P("warnung", "Werkzeuge", "Keine Werkzeuge eingeschaltet: der Agent kann nur antworten", "Reiter Werkzeuge & Rechte");
+    if (m.gestoppt) P("fehlt", "Kunde", "Dieser Kunde ist gestoppt", "Kunde wieder aktivieren");
+    if (GLOBAL.notaus) P("fehlt", "Notaus", "Der Notaus ist aktiv: kein Agent arbeitet", "Notaus in der Zentrale aufheben");
+    const fehlt = punkte.filter((x) => x.status === "fehlt").length, warn = punkte.filter((x) => x.status === "warnung").length;
+    return { bereit: !fehlt, fehlt, warnungen: warn, zusammenfassung: fehlt ? fehlt + " Voraussetzung(en) fehlen" : warn ? "Einsatzbereit mit " + warn + " Hinweis(en)" : "Einsatzbereit", punkte };
+  }
   const dna = createDna({ datei, liesJson, schreibJson, audit, jetzt });
   /** Rueckkehr zu einer frueheren DNA-Version (nur menschliche API). Gehirn, Lektionen, Statistik bleiben. */
   function dnaWiederherstellen(tid, aid, v, akteur) {
@@ -1657,7 +1697,7 @@ function createEngine(opt) {
     dnaListe: (tid, aid) => { if (!agentHolen(tid, aid)) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 }); return dna.liste(tid, aid, laeufeListe(tid)); },
     dnaVergleich: (tid, aid, va, vb) => { if (!agentHolen(tid, aid)) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 }); return dna.vergleich(tid, aid, va, vb, laeufeListe(tid)); },
     dnaVersion: (tid, aid, v) => { if (!agentHolen(tid, aid)) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 }); return dna.version(tid, aid, v); },
-    dnaWiederherstellen,
+    dnaWiederherstellen, voraussetzungen,
     gehirnListe: (tid, aid, o) => { if (!agentHolen(tid, aid)) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 }); return gehirn.liste(tid, aid, o); },
     gehirnMerken: (tid, aid, b, akteur) => { if (!agentHolen(tid, aid)) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 }); return gehirn.merken(tid, aid, { art: b.art, text: b.text, wichtigkeit: b.wichtigkeit || 5, projekt: b.projekt, quelle: "mensch" }, akteur); },
     gehirnAendern: (tid, aid, id, b, akteur) => gehirn.aendern(tid, aid, id, b || {}, akteur),

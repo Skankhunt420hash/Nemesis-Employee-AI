@@ -316,6 +316,15 @@ async function studio() {
   const farben = ["#22E0FF", "#FF2D78", "#FFD23F", "#3DDC97", "#A78BFA", "#FF8A3D", "#E5E7EB"];
   const tabs = [["identitaet", "Identität"], ["aussehen", "Avatar"], ["rechte", "Werkzeuge & Rechte"], ["wissen", "Wissen & Gedächtnis"], ["team", "Team & Limits"], ["mandat", "Mandat & Training"]].concat(S.agentId !== "neu" ? [["gehirn", "🧠 Gehirn"], ["dna", "🧬 DNA"]] : []);
   let body = "";
+  let startklar = "";
+  if (tab === "identitaet" && (S.agentId !== "neu" || S.genInfo)) {
+    try {
+      const v = S.agentId !== "neu" ? await mApi("/agenten/" + E.id + "/voraussetzungen") : await mApi("/agenten/voraussetzungen", Object.assign({}, E, { _id: undefined }));
+      const SY = { ok: ["ok", "✓"], fehlt: ["err", "✕"], warnung: ["warn", "!"], info: ["", "i"] };
+      startklar = `<div class="karte" style="margin-bottom:14px;padding:12px;border-color:${v.bereit ? "var(--gruen, #3DDC97)" : "var(--pink, #FF2D78)"}" data-startklar><div class="zeile zw" style="flex-wrap:wrap;gap:6px"><h4 style="margin:0">Startklar?</h4><span class="chip ${v.bereit ? "ok" : "err"}">${esc(v.zusammenfassung)}</span></div>
+        ${v.punkte.map((x) => `<div class="klein" style="margin-top:8px;overflow-wrap:anywhere"><span class="chip ${SY[x.status][0]}">${SY[x.status][1]}</span> <b>${esc(x.punkt)}</b>: ${esc(x.text)}${x.werkzeuge.length ? ` <span class="mut">(${esc(x.werkzeuge.join(", "))})</span>` : ""}${x.abhilfe ? `<div class="mut" style="margin-left:26px">→ ${esc(x.abhilfe)}</div>` : ""}</div>`).join("")}</div>`;
+    } catch (e) { startklar = ""; }
+  }
   if (tab === "dna" && S.agentId !== "neu") {
     const d = await mApi("/agenten/" + E.id + "/dna");
     let vg = "";
@@ -350,7 +359,7 @@ async function studio() {
       <textarea class="e" style="margin-top:6px" rows="2" data-ghtext="${e.id}">${esc(e.text)}</textarea>
       <div class="zeile" style="gap:6px;margin-top:6px"><button class="knopf klein" data-ghspeichern="${e.id}">Speichern</button><button class="knopf klein gefahr" data-ghweg="${e.id}">Löschen</button></div></div>`).join("") : '<div class="leer" style="margin-top:10px">Noch leer. Das Gehirn füllt sich nach dem ersten Auftrag automatisch.</div>'}`;
   }
-  if (tab === "identitaet") body = `
+  if (tab === "identitaet") body = startklar + `
     ${S.agentId === "neu" ? `<div class="karte" style="margin-bottom:14px;border-color:var(--lila)"><h3>✨ Agent aus Beschreibung</h3>
       <div class="mut klein">Beschreibe, was der Agent können soll. NEMESIS entwirft Rolle, Arbeitsweise, Werkzeuge und Rechte. Du prüfst alles und speicherst selbst.</div>
       <textarea class="e" id="genText" rows="3" style="margin-top:8px" placeholder="Zum Beispiel: Ein Coding-Agent wie Cursor, der Websites und Web-Apps baut, alles testet und Fehler selbst behebt.">${esc(S.genText || "")}</textarea>
