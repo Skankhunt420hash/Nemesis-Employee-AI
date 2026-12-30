@@ -1,5 +1,7 @@
 # Testbericht (tatsächliche Ergebnisse)
 
+**31.12.2026 (Welt-Upgrade):** `npm test` 153 bestanden / 0 fehlgeschlagen / 3 übersprungen (neu: `welt-echt.test.js`).
+
 **31.12.2026:** `npm test` 152 bestanden / 0 fehlgeschlagen / 3 übersprungen (neu: `gruender.test.js` 3, Gründer-API).
 
 **30.12.2026:** `npm test` 148 bestanden / 0 fehlgeschlagen / 3 übersprungen (neu: `robust.test.js` 8, `jsonmodus.test.js` 4, `deepseek-standard.test.js` 4).

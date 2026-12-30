@@ -154,6 +154,8 @@ const API = BASIS + "/zentrale/api";
 let TOKEN = ""; try { TOKEN = localStorage.getItem("nx:zentrale:token") || ""; } catch (e) {}
 const S = { ich: null, katalog: null, mandanten: [], tid: "", seite: "uebersicht", daten: {}, laufId: "", agentId: "", projektId: "", wzName: "", miId: "", wsProjekt: "", wsDatei: "", wsAusgabe: null, timer: null, tab: "" };
 try { const m = JSON.parse(localStorage.getItem("nx:zentrale:ui") || "{}"); if (m.tid) S.tid = m.tid; if (m.seite) S.seite = m.seite; } catch (e) {}
+// Direktlink aus der 3D-Welt: zentrale?m=<firma>&seite=<seite>
+try { const u = new URLSearchParams(location.search); if (/^[a-z0-9-]{3,40}$/.test(u.get("m") || "")) S.tid = u.get("m"); if (/^[a-z]{3,20}$/.test(u.get("seite") || "")) S.seite = u.get("seite"); } catch (e) {}
 const merkeUi = () => { try { localStorage.setItem("nx:zentrale:ui", JSON.stringify({ tid: S.tid, seite: S.seite })); } catch (e) {} };
 
 async function api(pfad, body, methode) {

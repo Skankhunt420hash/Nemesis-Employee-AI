@@ -2,6 +2,20 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 31.12.2026: 3D-Welt-Upgrade: Welt-Firmen werden echte Agenten-Firmen
+- Neuer Bereich in der Firmenansicht der Welt: **„👑 Zur echten Firma machen“** (`POST /welt/firma/echt`, nur mit Zugang).
+  - Legt in der Zentrale einen eigenen Bereich (Mandant) an. Der Welt-Gründer wird dort Gründer-CEO-Agent mit echten Werkzeugen.
+  - Mandat, Gründer-Autopilot (werktags, höchstens 2 Zyklen pro Tag), Kostenlimit CHF 1/Tag. Herkunft steht in `mandant.gegruendet.welt/weltFirma`.
+  - Die bisherige Welt-Software wird ins Werkstatt-Projekt `produkt` übernommen. Danach startet sofort der erste Auftrag: Markt mit `web_lesen` prüfen, Idee bewerten, Team einstellen (Freigabe), Produkt ausbauen lassen, Bericht.
+- Welt zeigt den Live-Status jeder echten Firma: Team, aktiv oder wartend, erledigte Aufträge, geprüfte Ideen. Bei offenen Entscheidungen erscheint der Knopf „✋ … wartet auf dich“, der direkt die Freigaben der Firma in der Zentrale öffnet (neuer Direktlink `zentrale?m=<firma>&seite=<seite>`).
+- 3D:
+  - Echte Firmen stehen als leuchtender Glasturm mit Krone und Ring. Der Turm wächst mit dem Team.
+  - Die Team-Agenten laufen mit Namensschild um den Turm, schneller, wenn die Firma gerade arbeitet.
+  - Neuer Nachthimmel mit Farbverlauf und Sternen, der mit der Kamera mitläuft.
+- Engine: `firmaAnlegen` (gemeinsam für Gründer-Werkzeug und Welt) und `firmaStatus`.
+- Bestand bleibt: Welt-Simulation, Software-Bau, Verkauf und Export unverändert. Die Änderung an der 3D-Welt geschieht auf ausdrücklichen Wunsch des Betreibers (31.12.2026).
+- Tests: `tests/welt-echt.test.js` (Zugang, 404, Mandant mit CEO = Gründer, Software übernommen, Auftrag gestartet, Status in der Welt, keine Doppelung). Im Browser geprüft: Knopf in der Welt macht die Firma echt, 3D-Turm sichtbar, keine JS-Fehler, 375 px ohne seitliches Scrollen.
+
 ## 31.12.2026: Ein-Klick-Start für Atlas
 - Seite „Gründer“: grosser Knopf „▶ Atlas jetzt starten“. Legt Atlas an, falls er fehlt, und startet sofort den Ideen-Auftrag. Im Browser geprüft: Agent angelegt, 1 Auftrag gestartet, 375 px ohne seitliches Scrollen.
 

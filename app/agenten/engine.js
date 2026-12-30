@@ -1695,22 +1695,39 @@ function createEngine(opt) {
   const gruender = createGruender({ datei, liesJson, schreibJson, audit, jetzt });
   const GRUENDER_ZYKLUS = "GRUENDERZYKLUS (Autopilot): 1) ideen_liste und projekt_status pruefen. 2) Ist diese Firma noch ohne Produkt: Team pruefen, fehlende Rollen mit mitarbeiter_einstellen vorschlagen, Produkt als Projekt bauen lassen. Gibt es noch keine gepruefte Idee: 3 Ideen entwickeln, mit web_lesen recherchieren, mit idee_speichern bewerten. 3) Ergebnisse pruefen. 4) Bericht fuer den Inhaber als Dokument (Stand, Entscheidungen, was Freigabe braucht, naechste Schritte). Keine erfundenen Zahlen.";
   /** Werkzeug firma_gruenden (laeuft erst nach Freigabe des Inhabers): neuer Mandant mit eigenem Gruender-CEO und Autopilot */
+  /** Neue Firma (Mandant) mit eigenem Gruender-CEO, Mandat und Gruender-Autopilot. herkunft wird in mandant.gegruendet gespeichert. */
+  function firmaAnlegen(cfg, akteur) {
+    cfg = cfg || {};
+    const name = kurz(String(cfg.name || "").trim(), 80); if (name.length < 2) throw Object.assign(new Error("Name fehlt"), { code: 400 });
+    const { mandant } = mandantNeu({ name, branche: "Software", demo: false, demoDaten: false, limits: { llmProTag: 300, kostenProTagChf: 1 } }, akteur);
+    const m = mandantLaden(mandant.id);
+    m.gegruendet = Object.assign({ am: iso() }, cfg.herkunft || {}); mandantSpeichern(m);
+    if (cfg.beschreibung) mandantEinstellungen(mandant.id, { profil: { beschreibung: kurz(cfg.beschreibung, 2000) } }, akteur);
+    const ceo = agentSpeichern(mandant.id, Object.assign(JSON.parse(JSON.stringify(VORLAGEN.gruender)), { name: kurz(cfg.ceoName || "CEO " + kurz(name, 30), 40),
+      mandat: Object.assign({}, VORLAGEN.gruender.mandat, { ziele: kurz(String(cfg.ziele || "") || "Erstes nutzbares Produkt fuer: " + name, 1500) }) }), akteur);
+    let ap = null; try { ap = automationen.setzen(mandant.id, { name: "Autopilot " + ceo.name, agentId: ceo.id, auftrag: GRUENDER_ZYKLUS, aktiv: true, stunden: 1, maxProTag: 2, ausloeser: { art: "zeitplan", zeit: "07:30", tage: [1, 2, 3, 4, 5] } }, akteur); } catch (e) {}
+    return { firma: mandant.id, name, ceo, autopilot: !!ap };
+  }
+  /** Kurzstatus einer Firma (fuer Welt und Gruender-Seite): Team, Auftraege, offene Freigaben, Ideen */
+  function firmaStatus(tid) {
+    const m = liesJson(datei(tid, "mandant.json"), null); if (!m) return null;
+    const l = laeufeListe(tid);
+    return { id: tid, name: m.name, team: agentenLaden(tid).map((g) => ({ id: g.id, name: g.name, rolle: g.rolle })),
+      aktiv: l.filter((x) => ["laeuft", "wartet", "wartet_kontingent"].includes(x.status)).length, freigaben: l.filter((x) => x.status === "wartet_freigabe").length,
+      fertig: l.filter((x) => x.status === "fertig").length, auftraege: l.length, ideen: gruender.liste(tid).length,
+      zuletzt: l[0] ? { ziel: kurz(l[0].ziel, 140), status: l[0].status, erstellt: l[0].erstellt } : null };
+  }
+  /** Werkzeug firma_gruenden (laeuft erst nach Freigabe des Inhabers) */
   function _firmaGruenden(c, a) {
     const tid = c.mandant.id, idee = gruender.holen(tid, String(a.ideeId || ""));
     if (idee.status === "gegruendet") throw new Error("Diese Idee ist schon gegruendet (" + (idee.firma || "") + ")");
     const schon = mandanten().filter((m) => { const v = liesJson(datei(m.id, "mandant.json"), {}); return v.gegruendet && v.gegruendet.von === tid; }).length;
     if (schon >= 5) throw new Error("Hoechstens 5 Firmen pro Gruender-Bereich");
-    const name = kurz(String(a.name || idee.titel).trim(), 80);
-    const { mandant } = mandantNeu({ name, branche: "Software", demo: false, demoDaten: false, limits: { llmProTag: 300, kostenProTagChf: 1 } }, "agent:" + c.agent.id);
-    const m = mandantLaden(mandant.id);
-    m.gegruendet = { von: tid, agent: c.agent.id, idee: idee.id, am: iso() }; mandantSpeichern(m);
-    mandantEinstellungen(mandant.id, { profil: { beschreibung: kurz([idee.titel, "Problem: " + idee.problem, "Zielgruppe: " + idee.zielgruppe, "Loesung: " + idee.loesung, "Umsatzmodell: " + idee.umsatzmodell].join("\n"), 2000) } }, "agent:" + c.agent.id);
-    const ceo = agentSpeichern(mandant.id, Object.assign(JSON.parse(JSON.stringify(VORLAGEN.gruender)), { name: "CEO " + kurz(name, 30),
-      mandat: Object.assign({}, VORLAGEN.gruender.mandat, { ziele: kurz(String(a.ziele || "") || "Erstes nutzbares Produkt fuer: " + idee.titel, 1500) }) }), "agent:" + c.agent.id);
-    let ap = null; try { ap = automationen.setzen(mandant.id, { name: "Autopilot " + ceo.name, agentId: ceo.id, auftrag: GRUENDER_ZYKLUS, aktiv: true, stunden: 1, maxProTag: 2, ausloeser: { art: "zeitplan", zeit: "07:30", tage: [1, 2, 3, 4, 5] } }, "agent:" + c.agent.id); } catch (e) {}
-    gruender.status(tid, idee.id, "gegruendet", "agent:" + c.agent.id, { firma: mandant.id });
-    audit(tid, "agent:" + c.agent.id, "firma.gegruendet", { firma: mandant.id, name, idee: idee.id });
-    return { firma: mandant.id, name, ceo: ceo.name, autopilot: !!ap, hinweis: "Firma in NEMESIS angelegt (kein Handelsregister). Der CEO arbeitet werktags um 07:30 mit Autopilot (hoechstens 2 Zyklen/Tag, CHF 1/Tag)." };
+    const r = firmaAnlegen({ name: a.name || idee.titel, ziele: a.ziele, herkunft: { von: tid, agent: c.agent.id, idee: idee.id },
+      beschreibung: [idee.titel, "Problem: " + idee.problem, "Zielgruppe: " + idee.zielgruppe, "Loesung: " + idee.loesung, "Umsatzmodell: " + idee.umsatzmodell].join("\n") }, "agent:" + c.agent.id);
+    gruender.status(tid, idee.id, "gegruendet", "agent:" + c.agent.id, { firma: r.firma });
+    audit(tid, "agent:" + c.agent.id, "firma.gegruendet", { firma: r.firma, name: r.name, idee: idee.id });
+    return { firma: r.firma, name: r.name, ceo: r.ceo.name, autopilot: r.autopilot, hinweis: "Firma in NEMESIS angelegt (kein Handelsregister). Der CEO arbeitet werktags um 07:30 mit Autopilot (hoechstens 2 Zyklen/Tag, CHF 1/Tag)." };
   }
   /** Werkzeug mitarbeiter_einstellen (nach Freigabe): Agent aus Vorlage im eigenen Mandanten, ins Team des CEOs */
   function _mitarbeiterEinstellen(c, a) {
@@ -1842,7 +1859,7 @@ function createEngine(opt) {
     dokumentLesen: (tid, rel) => fs.readFileSync(sichererPfad(path.join(mDir(tid), "dokumente"), rel), "utf8"),
     vorschauDatei,
     // intern fuer Werkzeuge
-    _office, _officeAendern, _entwurfSenden, _gedaechtnis, _delegieren, _mandantDir: mDir, _gehirn: gehirn, _gruender: gruender, _firmaGruenden, _mitarbeiterEinstellen,
+    _office, _officeAendern, _entwurfSenden, _gedaechtnis, _delegieren, _mandantDir: mDir, _gehirn: gehirn, _gruender: gruender, _firmaGruenden, _mitarbeiterEinstellen, firmaAnlegen, firmaStatus,
     ideenListe: (tid, o) => { mandantLaden(tid); return gruender.liste(tid, o); },
     ideeStatus: (tid, id, st, akteur) => gruender.status(tid, id, st, akteur),
     gegruendeteFirmen: (tid) => mandanten().map((m) => ({ m, v: liesJson(datei(m.id, "mandant.json"), {}) })).filter((x) => x.v.gegruendet && x.v.gegruendet.von === tid).map((x) => ({ id: x.m.id, name: x.m.name, am: x.v.gegruendet.am, idee: x.v.gegruendet.idee, agenten: agentenLaden(x.m.id).map((g) => ({ name: g.name, rolle: g.rolle })) })),
