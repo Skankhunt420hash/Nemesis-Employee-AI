@@ -444,7 +444,7 @@ async function laufDetail() {
   `<div class="raster r4" style="margin-bottom:14px">
     <div class="karte kpi"><div class="lbl">Status</div><div style="margin-top:6px">${statusChip(l.status)}</div><div class="unter">${esc(l.phase)}</div></div>
     <div class="karte kpi"><div class="lbl">Schritte</div><div class="wert">${l.zaehler.schritte}</div><div class="unter">${l.zaehler.werkzeuge} Aktionen · ${l.zaehler.korrekturen} Korrekturen</div></div>
-    <div class="karte kpi"><div class="lbl">KI-Aufrufe</div><div class="wert">${l.zaehler.llm}</div><div class="unter">~${Math.round(l.zaehler.tokens / 1000)}k Tokens${l.modellZuletzt ? " · " + esc(l.modellZuletzt) : ""}</div></div>
+    <div class="karte kpi"><div class="lbl">KI-Aufrufe</div><div class="wert">${l.zaehler.llm}</div><div class="unter" style="overflow-wrap:anywhere">~${Math.round(l.zaehler.tokens / 1000)}k Tokens${l.modelle ? " · " + Object.entries(l.modelle).sort((x, y) => y[1] - x[1]).map(([m, n]) => esc(m) + " ×" + n).join(", ") : l.modellZuletzt ? " · " + esc(l.modellZuletzt) : ""}</div></div>
     <div class="karte kpi"><div class="lbl">Zeitbudget</div><div class="wert">${l.stunden} h</div><div class="unter">${rest != null && !l.ende ? rest + " min übrig" : l.ende ? "beendet " + zeit(l.ende) : "–"}</div></div></div>
   ${fr}
   ${l.ergebnis ? `<div class="karte" style="border-color:rgba(61,220,151,.4);margin-bottom:14px"><h3>✓ Ergebnis</h3><div class="mailtext">${esc(l.ergebnis)}</div></div>` : ""}

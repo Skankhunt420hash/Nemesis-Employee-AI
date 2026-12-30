@@ -2,6 +2,18 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 30.12.2026: Zuverlässigkeit der Agenten mit Gratis-Modellen
+Ziel: Aufträge sollen mit schwachen Gratis-Modellen nicht mehr an Formfehlern scheitern.
+- **JSON-Reparatur** (`jsonAus`): entfernt Denkblöcke (`<think>`) und Code-Zäune, toleriert Text davor und danach, mehrere Objekte, echte Zeilenumbrüche in Strings, Kommas am Ende und Kommentare. Repariert wird nur die Syntax, nie der Inhalt.
+- **Antwort-Normalisierung** (`antwortNormalisieren`): englische und abweichende Werkzeugnamen (`write_file`, `run_command`, `Read File`, `Datei-Schreiben` …), OpenAI-Stil (`tool_call`, `arguments` als String), `aktion` als String, Argumentnamen (`path`→`pfad`, `content`→`inhalt` …), `done/result`. Unbekannte Werkzeuge bleiben unbekannt und werden wie bisher abgelehnt.
+- **Schleifen-Erkennung:** Dieselbe Aktion zum dritten Mal direkt hintereinander wird nicht ausgeführt, der Agent bekommt einen Hinweis. Nach 4 Wiederholungen Abbruch mit „dreht sich im Kreis“ statt Schrittlimit.
+- **Abgeschnittene lange Antworten** (grosse Dateien): konkreter Hinweis zum Aufteilen, danach 6000 statt 2500 Tokens Platz (nur dann, wegen Anbieter-Limits).
+- **JSON-Modus** bei Groq, Mistral, DeepSeek (offiziell dokumentiert, siehe INTEGRATIONS.md), mit Wiederholung ohne Modus bei Ablehnung.
+- **Programmier-Agenten** (Terminal/Tests/Build) bekommen zuerst die Code-Modellkette (Qwen Coder, Codestral …), danach die ganze Denken-Kette als Reserve. Mistral ist zusätzliche Gratis-Reserve in der Denken-Kette.
+- **Anweisungen:** genau eine Aktion pro Antwort, Dateien höchstens ca. 150 Zeilen, Software-Ablauf (testen → gezielt korrigieren → Vorschau). Gilt auch für bestehende Agenten.
+- Grenze für „kein JSON in Folge“ von 5 auf 8 (die Reparatur fängt die meisten Fälle ab).
+- Tests: `tests/robust.test.js` (7; u.a. echter Lauf mit „unsauberem“ Modell schreibt die Datei wirklich; Gegenprobe ohne Normalisierung → rot), `tests/jsonmodus.test.js` (4). Nicht getestet: mit den echten Gratis-APIs (keine Schlüssel hier).
+
 ## 26.12.2026: Agent Factory: Voraussetzungsprüfung „Startklar?“ (Phase 2)
 - **Neu:** `engine.voraussetzungen(tid, agent|entwurf)` prüft nur, was der Agent wirklich braucht, und sagt ehrlich, was fehlt (mit Abhilfe):
   - **KI-Modell:** Echte Prüfung durch den Server (`modellBereit` in `nemesis-app.js`): gratis Anbieter mit Schlüssel vorhanden? Gewähltes Modell hat Schlüssel? Kostenpflichtig, aber nicht freigegeben? Modus aus?

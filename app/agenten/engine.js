@@ -42,12 +42,85 @@ function schreibJson(f, o) {
   fs.writeFileSync(tmp, JSON.stringify(o, null, 1));
   fs.renameSync(tmp, f);
 }
+// Robust gegen typische Antwortfehler schwacher Gratis-Modelle: Denkbloecke (<think>), Code-Zaeune, Text davor/danach,
+// mehrere Objekte, echte Zeilenumbrueche in Strings, Kommas am Ende, Kommentare. Nur Syntax wird repariert, nie Inhalt erfunden.
+function jsonReparieren(s) {
+  let o = "", inStr = false, esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inStr) {
+      if (esc) { o += c; esc = false; continue; }
+      if (c === "\\") { o += c; esc = true; continue; }
+      if (c === '"') { inStr = false; o += c; continue; }
+      if (c === "\n") { o += "\\n"; continue; }
+      if (c === "\r") { continue; }
+      if (c === "\t") { o += "\\t"; continue; }
+      o += c; continue;
+    }
+    if (c === '"') { inStr = true; o += c; continue; }
+    if (c === "/" && s[i + 1] === "/") { while (i < s.length && s[i] !== "\n") i++; continue; }
+    if (c === "/" && s[i + 1] === "*") { const e = s.indexOf("*/", i + 2); i = e < 0 ? s.length : e + 1; continue; }
+    o += c;
+  }
+  return o.replace(/,\s*([}\]])/g, "$1");
+}
+function jsonKandidaten(s) {
+  // ausgeglichene {...}-Bloecke (string-bewusst)
+  const out = [];
+  for (let st = s.indexOf("{"); st >= 0 && out.length < 8; st = s.indexOf("{", st + 1)) {
+    let tiefe = 0, inStr = false, esc = false;
+    for (let i = st; i < s.length; i++) {
+      const c = s[i];
+      if (inStr) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true; else if (c === "{") tiefe++;
+      else if (c === "}" && --tiefe === 0) { out.push(s.slice(st, i + 1)); st = i; break; }
+    }
+  }
+  return out;
+}
 function jsonAus(text) {
-  const s = String(text || "").replace(/```(?:json)?/gi, "").trim();
-  try { return JSON.parse(s); } catch (e) {}
+  let s = String(text || "").replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/^[\s\S]*<\/think>/i, "").replace(/```(?:json|JSON)?/g, "").trim();
+  const versuch = (x) => { try { const j = JSON.parse(x); return j && typeof j === "object" ? j : null; } catch (e) { return null; } };
+  let j = versuch(s); if (j) return j;
   const a = s.indexOf("{"), b = s.lastIndexOf("}");
-  if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e) {} }
-  return null;
+  if (a >= 0 && b > a) { j = versuch(s.slice(a, b + 1)) || versuch(jsonReparieren(s.slice(a, b + 1))); if (j) return j; }
+  const kand = jsonKandidaten(s).map((k) => versuch(k) || versuch(jsonReparieren(k))).filter(Boolean);
+  const wichtig = (x) => ["aktion", "fertig", "plan", "frage", "werkzeug", "tool", "action", "ok", "erkenntnis"].some((k) => k in x);
+  return kand.find(wichtig) || kand[0] || null;
+}
+// Englische/abweichende Werkzeugnamen und Antwortformen (OpenAI-Stil, aktion als String) auf unser Format bringen
+const WZ_ALIAS = { read_file: "datei_lesen", readfile: "datei_lesen", cat: "datei_lesen", open_file: "datei_lesen", write_file: "datei_schreiben", writefile: "datei_schreiben", create_file: "datei_schreiben", save_file: "datei_schreiben",
+  edit_file: "datei_ersetzen", replace_in_file: "datei_ersetzen", str_replace: "datei_ersetzen", delete_file: "datei_loeschen", list_files: "dateien_liste", ls: "dateien_liste", list_directory: "dateien_liste", list_dir: "dateien_liste",
+  search_code: "code_suchen", grep: "code_suchen", search_files: "code_suchen", run_command: "befehl", execute_command: "befehl", shell: "befehl", bash: "befehl", terminal: "befehl", run: "befehl", exec: "befehl",
+  npm_install: "pakete_installieren", install_packages: "pakete_installieren", run_tests: "tests_ausfuehren", test: "tests_ausfuehren", npm_test: "tests_ausfuehren", build: "build_ausfuehren", run_build: "build_ausfuehren",
+  git_commit: "version_speichern", commit: "version_speichern", web_fetch: "web_lesen", fetch_url: "web_lesen", browse: "web_lesen", read_url: "web_lesen", remember: "gedaechtnis_merken", save_memory: "gedaechtnis_merken",
+  delegate: "delegieren", create_task: "aufgabe_anlegen", git_clone: "git_importieren", clone_repo: "git_importieren", preview: "vorschau_bereitstellen", deploy_preview: "vorschau_bereitstellen" };
+const ARG_ALIAS = { path: "pfad", file: "pfad", filename: "pfad", file_path: "pfad", filepath: "pfad", content: "inhalt", contents: "inhalt", text_content: "inhalt", data: "inhalt", command: "befehl", cmd: "befehl", url: "url", query: "frage", question: "frage", search: "suche", pattern: "suche", old: "alt", old_str: "alt", old_text: "alt", new: "neu", new_str: "neu", new_text: "neu", packages: "pakete", message: "nachricht", note: "notiz", task: "auftrag", agent_name: "agent" };
+function antwortNormalisieren(j, bekannt) {
+  if (!j || typeof j !== "object") return j;
+  if (j.fertig === "true" || j.fertig === "ja") j.fertig = true;
+  if (j.fertig === "false" || j.fertig === "nein") j.fertig = false;
+  if (!j.gedanke && (j.thought || j.reasoning || j.gedanken)) j.gedanke = String(j.thought || j.reasoning || j.gedanken);
+  if (!j.fertig && (j.done === true || j.final === true || j.finish === true) && (j.ergebnis || j.result || j.answer)) { j.fertig = true; j.ergebnis = j.ergebnis || j.result || j.answer; }
+  if (j.fertig && !j.ergebnis && (j.result || j.answer || j.antwort)) j.ergebnis = String(j.result || j.answer || j.antwort);
+  let ak = j.aktion;
+  if (!ak && (j.werkzeug || j.tool || j.action || j.tool_call || j.function)) ak = j.tool_call || j.function || { werkzeug: j.werkzeug || j.tool || j.action, args: j.args || j.arguments || j.parameters || j.input };
+  if (typeof ak === "string") ak = { werkzeug: ak, args: j.args || j.arguments || j.parameters || {} };
+  if (Array.isArray(ak)) ak = ak[0];
+  if (ak && typeof ak === "object") {
+    let name = String(ak.werkzeug || ak.tool || ak.name || ak.action || ak.function || "").trim();
+    let args = ak.args || ak.arguments || ak.parameters || ak.input || ak.argumente || {};
+    if (typeof args === "string") { const p = jsonAus(args); args = p || {}; }
+    const n = name.toLowerCase().replace(/[\s-]+/g, "_").replace(/[^a-z0-9_]/g, "");
+    if (!bekannt(name)) { if (bekannt(n)) name = n; else if (WZ_ALIAS[n] && bekannt(WZ_ALIAS[n])) name = WZ_ALIAS[n]; }
+    if (args && typeof args === "object" && !Array.isArray(args)) {
+      const a2 = {};
+      for (const [k, v] of Object.entries(args)) { const z = ARG_ALIAS[String(k).toLowerCase()]; a2[z && !(z in args) ? z : k] = v; }
+      args = a2;
+    } else args = {};
+    j.aktion = { werkzeug: name, args };
+  }
+  return j;
 }
 const schlafe = (ms, signal) => new Promise((ok) => { const t = setTimeout(ok, ms); if (signal) signal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
 
@@ -1037,6 +1110,9 @@ function createEngine(opt) {
       "- Melde nie etwas als erledigt, das du nicht mit einem Werkzeug wirklich getan und geprueft hast. Bei Software: bauen und testen, Fehler korrigieren, dann Vorschau bereitstellen.",
       "- Manche Aktionen brauchen eine menschliche Freigabe; dann wartet der Lauf automatisch. Versuche nicht, Grenzen zu umgehen.",
       "- Arbeitsordner: alle Pfade relativ (z.B. index.html, src/app.js).",
+      "- Genau EINE Aktion pro Antwort. Nutze nur die Werkzeugnamen aus der Liste oben, exakt so geschrieben.",
+      l.rechte.datei_schreiben && l.rechte.datei_schreiben !== "aus" ? "- Dateien: hoechstens ca. 150 Zeilen pro datei_schreiben. Groessere Programme in mehrere Dateien aufteilen (z.B. index.html, style.css, app.js). Fuer Korrekturen datei_ersetzen statt alles neu schreiben. Zeilenumbrueche im JSON-String als \\n." : "",
+      ["tests_ausfuehren", "befehl", "build_ausfuehren"].some((w) => l.rechte[w] && l.rechte[w] !== "aus") ? "- Software-Ablauf: 1) kleine Dateien anlegen, 2) package.json mit \"test\"-Skript (z.B. node test.js), 3) tests_ausfuehren, 4) Fehlermeldung lesen und gezielt mit datei_ersetzen korrigieren, 5) erneut testen bis bestanden, 6) version_speichern und vorschau_bereitstellen, 7) erst dann fertig melden." : "",
     ].filter(Boolean).join("\n\n");
   }
 
@@ -1057,7 +1133,7 @@ function createEngine(opt) {
         // Abbruch und Zeitlimit gelten auch, wenn ein Anbieter das Signal ignoriert
         let uhr, weg;
         const r = await Promise.race([
-          llmFn({ system, messages, max_tokens: max || 1800, modell: a.modell || "auto", signal: z.ctrl.signal, mandant: l.mandant }),
+          llmFn({ system, messages, max_tokens: max || 1800, modell: a.modell || "auto", art: ["befehl", "tests_ausfuehren", "build_ausfuehren"].some((w) => l.rechte && l.rechte[w] && l.rechte[w] !== "aus") ? "code" : "denken", signal: z.ctrl.signal, mandant: l.mandant }),
           new Promise((_, no) => { uhr = setTimeout(() => no(new Error("Modell-Zeitlimit")), opt.llmTimeoutMs || 180000); weg = () => no(new Error("Gestoppt")); z.ctrl.signal.addEventListener("abort", weg, { once: true }); }),
         ]).finally(() => { clearTimeout(uhr); z.ctrl.signal.removeEventListener("abort", weg); });
         const text = String((r && r.text) || "");
@@ -1065,7 +1141,7 @@ function createEngine(opt) {
         const tok = (r.tokens) || Math.ceil((system.length + JSON.stringify(messages).length + text.length) / 4);
         l.zaehler.llm++; l.zaehler.tokens += tok;
         zaehle(l.mandant, "llm", tok, Number(r.kostenChf) || 0);
-        if (r.modell) l.modellZuletzt = kurz(r.anbieter ? r.anbieter + "/" + r.modell : r.modell, 80);
+        if (r.modell) { l.modellZuletzt = kurz(r.anbieter ? r.anbieter + "/" + r.modell : r.modell, 80); l.modelle = l.modelle || {}; if (Object.keys(l.modelle).length < 20 || l.modelle[l.modellZuletzt]) l.modelle[l.modellZuletzt] = (l.modelle[l.modellZuletzt] || 0) + 1; }
         return text;
       } catch (e) {
         if (e && e.code === "KONTINGENT") throw e;      // Router: Gratis-Kontingent/Freigabe fehlt -> Lauf pausiert (kein Bezahl-Fallback)
@@ -1147,13 +1223,17 @@ function createEngine(opt) {
       if (jetzt() > l.deadline) { l.status = "fehler"; l.fehler = "Zeitbudget aufgebraucht"; l.ende = iso(); log(l, "fehler", { x: "Zeitbudget aufgebraucht nach " + l.zaehler.schritte + " Schritten" }); laufSpeichern(l); audit(tid, "system", "lauf.zeit_abgelaufen", { lauf: l.id }); return; }
       a = agentHolen(tid, l.agentId) || a;
       if (l.zaehler.schritte >= (a.limits.maxSchritte || 60)) throw new Error("Schrittlimit erreicht (" + a.limits.maxSchritte + ")");
-      const antwort = await llm(l, z, sys, verlaufAlsNachrichten(l), 2500);
+      const antwort = await llm(l, z, sys, verlaufAlsNachrichten(l), l.zaehler.langeAntwort ? 6000 : 2500);   // nach abgeschnittener Antwort mehr Platz (nicht immer: Anbieter-Limits)
       l.zaehler.schritte++;
-      const j = jsonAus(antwort);
+      const j = antwortNormalisieren(jsonAus(antwort), (n) => !!werkzeugDef(tid, n));
       if (!j) {
-        l.verlauf.push({ antwort: kurz(antwort, 2000), werkzeug: null, ok: false, beobachtung: "Deine Antwort war kein gueltiges JSON. Antworte nur mit dem JSON-Objekt.", kurz: "kein JSON" });
-        log(l, "warnung", { x: "Antwort war kein JSON" });
-        if (++l.zaehler.fehlerInFolge >= 5) throw new Error("Modell liefert wiederholt kein gueltiges JSON");
+        const t0 = String(antwort || "").trim(), abgeschnitten = t0.length > 3000 && /^[^{]{0,200}\{/.test(t0) && !/\}\s*(```)?\s*$/.test(t0);
+        l.verlauf.push({ antwort: kurz(antwort, 2000), werkzeug: null, ok: false, kurz: "kein JSON", beobachtung: abgeschnitten
+          ? "Deine Antwort wurde ABGESCHNITTEN (zu lang fuer eine Antwort), daher kein gueltiges JSON. Teile die Arbeit auf: grosse Dateien in mehrere kleinere Dateien aufteilen (z.B. index.html, style.css, app.js getrennt) oder erst ein Grundgeruest schreiben und dann mit datei_ersetzen ergaenzen. Pro Antwort hoechstens ca. 150 Zeilen Code."
+          : "Deine Antwort war kein gueltiges JSON. Antworte nur mit dem JSON-Objekt." });
+        if (abgeschnitten) l.zaehler.langeAntwort = true;
+        log(l, "warnung", { x: abgeschnitten ? "Antwort abgeschnitten (zu lang), Agent teilt die Arbeit auf" : "Antwort war kein JSON" });
+        if (++l.zaehler.fehlerInFolge >= 8) throw new Error("Modell liefert wiederholt kein gueltiges JSON");
         laufSpeichern(l); continue;
       }
       if (j.gedanke) log(l, "gedanke", { x: kurz(j.gedanke, 800) });
@@ -1197,6 +1277,17 @@ function createEngine(opt) {
         return;
       }
       const ak = j.aktion || {};
+      // Schleifen-Erkennung: dieselbe Aktion (gleiches Werkzeug, gleiche Argumente) zum 3. Mal direkt hintereinander -> nicht ausfuehren, Hinweis
+      const sig = String(ak.werkzeug || "") + "|" + JSON.stringify(ak.args || {});
+      const echte = l.verlauf.filter((v) => v.werkzeug && v.kurz !== "kein JSON" && v.kurz !== "Wiederholung");
+      const letzte = echte.slice(-2);
+      if (ak.werkzeug && letzte.length === 2 && letzte.every((v) => v.werkzeug + "|" + JSON.stringify(v.args || {}) === sig)) {
+        l.zaehler.wiederholungen = (l.zaehler.wiederholungen || 0) + 1;
+        l.verlauf.push({ antwort: kurz(antwort, 2000), werkzeug: null, ok: false, kurz: "Wiederholung", beobachtung: "WIEDERHOLUNG: Du hast genau diese Aktion (" + ak.werkzeug + ") schon zweimal direkt hintereinander ausgefuehrt; das Ergebnis aendert sich nicht. Mach etwas ANDERES: den naechsten Planschritt, einen anderen Ansatz, oder melde {\"fertig\":true,...} bzw. stelle eine {\"frage\":...}." });
+        log(l, "warnung", { x: "Wiederholte Aktion erkannt (" + ak.werkzeug + "), Agent wird umgelenkt" });
+        if (l.zaehler.wiederholungen >= 4) throw new Error("Agent dreht sich im Kreis (wiederholt dieselbe Aktion)");
+        laufSpeichern(l); continue;
+      }
       const r = await werkzeugAufruf(l, z, ordner, a, String(ak.werkzeug || ""), ak.args && typeof ak.args === "object" ? ak.args : {}, antwort);
       if (r === "warten") return;
     }
@@ -1710,4 +1801,4 @@ function createEngine(opt) {
   return api;
 }
 
-module.exports = { createEngine, openclawAdapter, entscheide, erstelleSandbox, webLesen, smtpSenden, sichererPfad, privateIp, MODI, VORLAGEN, VERSION, W };
+module.exports = { jsonAus, antwortNormalisieren, createEngine, openclawAdapter, entscheide, erstelleSandbox, webLesen, smtpSenden, sichererPfad, privateIp, MODI, VORLAGEN, VERSION, W };

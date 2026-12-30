@@ -63,3 +63,13 @@ Smartphone ─► NEMESIS Command Center (Zentrale) ─► Orchestrator (engine.
                                                ├─► Code-Aufträge ─► OpenHands Agent Server (Worker) ─LLM─► OmniRoute
                                                └─► Automationen/Browser ─► OpenClaw-Gateway (Worker)  ─LLM─► OmniRoute
 ```
+
+
+## JSON-Modus der Anbieter (`response_format`, 30.12.2026)
+Agenten-Aufrufe (`anforderungen: ["json"]`) senden `response_format: {"type":"json_object"}` **nur** an Anbieter, die das offiziell dokumentieren. Alle drei verlangen, dass „JSON“ im Prompt steht (die Agenten-Anweisung erfüllt das; sonst wird der Modus nicht gesetzt). Lehnt ein Modell den Modus ab (HTTP 400/422), wird einmal ohne wiederholt. Denk-Modelle (reasoning) bekommen ihn nicht.
+| Anbieter | Quelle |
+|---|---|
+| Groq | https://console.groq.com/docs/structured-outputs (JSON Object Mode), https://console.groq.com/docs/api-reference |
+| Mistral | https://docs.mistral.ai/api/endpoint/chat, https://docs.mistral.ai/resources/known-limitations (Wort „JSON“ im Prompt nötig) |
+| DeepSeek | https://api-docs.deepseek.com/guides/json_mode/ |
+Nicht genutzt: Gemini (OpenAI-Kompatibilität dokumentiert `json_object` nicht eindeutig: https://ai.google.dev/gemini-api/docs/openai), übrige Anbieter. Getestet nur gegen einen lokalen Testserver (`tests/jsonmodus.test.js`), nicht gegen die echten APIs (keine Schlüssel in der Entwicklungsumgebung).
