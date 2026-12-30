@@ -244,6 +244,14 @@ function createRouter(opt) {
         K.freigaben.push(fr); protokoll(akteur, "freigabe", fr);
       }
     }
+    // Standardmodell fuer Agenten mit Modell "auto" (ausdrueckliche Wahl des Betreibers). Nur freigegebene Bezahlmodelle.
+    if (b.agentStandard !== undefined) {
+      const mo = String((b.agentStandard && b.agentStandard.modell) || "").trim().toLowerCase();
+      if (mo && !/^[a-z0-9:._\/-]{2,80}$/.test(mo)) throw Object.assign(new Error("Modell ungueltig"), { code: 400 });
+      K.agentStandard = mo ? { modell: mo, von: akteur, am: new Date(jetzt()).toISOString() } : null;
+      protokoll(akteur, mo ? "agent.standard" : "agent.standard.aus", { modell: mo || null });
+    }
+    if (b.einrichtung) { K.einrichtungen = K.einrichtungen || {}; K.einrichtungen[String(b.einrichtung).slice(0, 60)] = new Date(jetzt()).toISOString(); }
     if (b.limits && typeof b.limits === "object") for (const [a, l] of Object.entries(b.limits)) if (ANBIETER[a]) {
       K.limits[a] = {}; for (const x of ["rpm", "rpd"]) if (l && l[x] != null && isFinite(+l[x])) K.limits[a][x] = Math.max(0, Math.floor(+l[x]));
       protokoll(akteur, "limits", { anbieter: a, limits: K.limits[a] });
@@ -309,6 +317,7 @@ function createRouter(opt) {
         preisPruefung: !!A.preisPruefung,
       })),
       freigaben: (K.freigaben || []).map((f) => Object.assign({}, f, { heuteChf: v.kostenChf[f.id] || 0 })),
+      agentStandard: K.agentStandard || null,
       protokoll: (K.protokoll || []).slice(-50).reverse(),
     };
   }

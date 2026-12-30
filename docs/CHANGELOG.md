@@ -2,6 +2,18 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 30.12.2026: DeepSeek als Standard für Agenten (Freigabe des Betreibers, CHF 1/Tag)
+- **Freigabe:** Der Betreiber hat im Chat am 30.12.2026 ausdrücklich freigegeben: „deepseek standart 1fr“.
+- **Einmalige Einrichtung** (`deepseekStandardEinrichten` in `nemesis-app.js`). Sie greift erst, wenn der DeepSeek-Schlüssel auf dem Server steht (Lab → Werkstatt → KI-Schlüssel), und setzt dann:
+  - Modus PREMIUM,
+  - eine Freigabe nur für `deepseek-flash` mit CHF 1/Tag; der Preis ist konservativ auf CHF 1 pro 1 Mio. Tokens geschätzt, die echten Kosten liegen also eher darunter,
+  - den Standard für Agenten = `deepseek`.
+
+  Die Einrichtung läuft genau einmal, protokolliert als „betreiber (Freigabe im Chat 30.12.2026)“. Danach entscheidet nur noch die Zentrale. Abschaltbar mit `NEMESIS_DEEPSEEK_STANDARD=0`. Frische Installationen ohne DeepSeek-Schlüssel bleiben FREE.
+- **Agenten mit Modell „auto“** (`agentModell`): zuerst das Standardmodell, wenn ein Schlüssel da ist und es freigegeben ist. Ist DeepSeek leer (402), das Budget erreicht oder fällt es aus, geht es mit den Gratis-Modellen weiter. Ausdrücklich gewählte Agenten-Modelle bleiben. Normale Chats und das Lab nutzen nie automatisch DeepSeek.
+- **Zentrale → Modelle & Kosten:** Karte „Standard-Modell für Agenten“ mit Abschalten / „DeepSeek als Standard“.
+- Tests: `tests/deepseek-standard.test.js` (4, lokaler Testserver statt echter API). `deepseek.test.js` prüft das Kosten-Gate weiterhin ohne die Einrichtung. Nicht getestet: echte DeepSeek-API (kein Schlüssel hier).
+
 ## 30.12.2026: Zuverlässigkeit der Agenten mit Gratis-Modellen
 Ziel: Aufträge sollen mit schwachen Gratis-Modellen nicht mehr an Formfehlern scheitern.
 - **JSON-Reparatur** (`jsonAus`): entfernt Denkblöcke (`<think>`) und Code-Zäune, toleriert Text davor und danach, mehrere Objekte, echte Zeilenumbrüche in Strings, Kommas am Ende und Kommentare. Repariert wird nur die Syntax, nie der Inhalt.

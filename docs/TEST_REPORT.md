@@ -1,5 +1,7 @@
 # Testbericht (tatsächliche Ergebnisse)
 
+**30.12.2026:** `npm test` 148 bestanden / 0 fehlgeschlagen / 3 übersprungen (neu: `robust.test.js` 8, `jsonmodus.test.js` 4, `deepseek-standard.test.js` 4).
+
 **26.12.2026:** `npm test` 132 bestanden / 0 fehlgeschlagen / 3 übersprungen (neu: `voraussetzungen.test.js` 2, Voraussetzungs-API, „Startklar?“ im Browser).
 
 **24.12.2026:** `npm test` 129 bestanden / 0 fehlgeschlagen / 3 übersprungen (neu: `dna.test.js` 2, DNA-API, DNA-Reiter im Browser).

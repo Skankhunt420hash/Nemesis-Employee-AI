@@ -11,6 +11,7 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "nx-deepseek-"));
 process.env.NEMESIS_ZUGANG = "deepseektest-1234567890abcdef";
 process.env.NEMESIS_AUTO_UPDATE = "0";
 process.env.NEMESIS_SANDBOX = "aus";
+process.env.NEMESIS_DEEPSEEK_STANDARD = "0";   // hier wird das Kosten-Gate ohne die Standard-Einrichtung geprueft (siehe deepseek-standard.test.js)
 process.env.GROQ_API_KEY = "gsk_test_groq_key_1234567890";
 const TESTKEY = "sk-" + "0123456789abcdef".repeat(2);   // erfunden, zur Laufzeit gebaut (kein echter Schluessel)
 process.env.DEEPSEEK_API_KEY = TESTKEY;
