@@ -2,6 +2,9 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 31.12.2026: Ein-Klick-Start für Atlas
+- Seite „Gründer“: grosser Knopf „▶ Atlas jetzt starten“. Legt Atlas an, falls er fehlt, und startet sofort den Ideen-Auftrag. Im Browser geprüft: Agent angelegt, 1 Auftrag gestartet, 375 px ohne seitliches Scrollen.
+
 ## 31.12.2026: Gründer-CEO (Venture Studio)
 - **Neue Vorlage `gruender` („Atlas“, Gründer-CEO Premium):** Er entwickelt Software-Ideen, prüft sie mit `web_lesen`, bewertet sie ehrlich, schlägt die beste zur Gründung vor, baut in der gegründeten Firma ein Team auf, lässt das Produkt bauen und berichtet dem Inhaber.
 - **Neue Werkzeuge:**
