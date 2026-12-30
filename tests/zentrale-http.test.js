@@ -194,3 +194,14 @@ test("Voraussetzungen ueber die API (echte Modellpruefung des Servers): ohne KI-
   const C = (await f("POST", Z + "/zentrale/api/mandanten", { name: "VS Epsilon", demo: true, agenten: ["office"] })).j;
   assert.strictEqual((await f("GET", "/zentrale/api/m/" + a + "/agenten/" + ag.id + "/voraussetzungen", null, C.token)).status, 403);
 });
+
+test("Gruender-API: Ideen und Firmen nur im eigenen Mandanten; Status aendern", async () => {
+  const a = A.mandant.id;
+  let r = await f("GET", "/zentrale/api/m/" + a + "/ideen", null, A.token);
+  assert.strictEqual(r.status, 200, r.t); assert.deepStrictEqual(r.j.firmen, []); assert.ok(Array.isArray(r.j.ideen));
+  const C = (await f("POST", Z + "/zentrale/api/mandanten", { name: "Gruender Zeta", demo: false, agenten: ["gruender"] })).j;
+  assert.strictEqual((await f("GET", "/zentrale/api/m/" + a + "/ideen", null, C.token)).status, 403);
+  r = await f("GET", "/zentrale/api/m/" + C.mandant.id + "/agenten", null, C.token);
+  assert.strictEqual(r.j.agenten[0].name, "Atlas", "Vorlage gruender im Katalog");
+  assert.strictEqual((await f("POST", "/zentrale/api/m/" + C.mandant.id + "/ideen/i0000000000/status", { status: "favorit" }, C.token)).status, 404);
+});

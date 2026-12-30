@@ -2,6 +2,17 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 31.12.2026: Gründer-CEO (Venture Studio)
+- **Neue Vorlage `gruender` („Atlas“, Gründer-CEO Premium):** Er entwickelt Software-Ideen, prüft sie mit `web_lesen`, bewertet sie ehrlich, schlägt die beste zur Gründung vor, baut in der gegründeten Firma ein Team auf, lässt das Produkt bauen und berichtet dem Inhaber.
+- **Neue Werkzeuge:**
+  - `idee_speichern`: Problem, Zielgruppe, Lösung, Umsatzmodell, Konkurrenz, Risiken und Bewertung von 1 bis 10 nach Markt, Zahlungsbereitschaft, Machbarkeit und Vorsprung. Eine Quelle zählt nur als **belegt**, wenn sie im selben Auftrag wirklich mit `web_lesen` gelesen wurde.
+  - `ideen_liste`.
+  - `firma_gruenden` und `mitarbeiter_einstellen`: **immer** mit Freigabe des Inhabers, auch bei Autonomie 3.
+- **Gründen** heisst: ein neuer Mandant mit dem Profil aus der Idee, einem eigenen Gründer-CEO mit Mandat und einem Gründer-Autopilot (werktags 07:30, höchstens 2 Zyklen pro Tag, Kostenlimit CHF 1/Tag), Herkunft in `mandant.gegruendet`. Höchstens 5 Firmen pro Gründer-Bereich, keine doppelte Gründung. Ehrlich: keine Handelsregister-Gründung, kein Geld, keine erfundenen Zahlen.
+- **Einstellen:** Agent aus einer Vorlage (developer, support, office, researcher, manager) mit Fokus, höchstens 15 pro Firma.
+- **Zentrale:** neue Seite „Gründer“ mit Ideen (Bewertung, belegte Quellen, Favorit/Verwerfen) und gegründeten Firmen. API `GET /ideen`, `POST /ideen/<id>/status`.
+- Tests: `tests/gruender.test.js` (3; Gegenprobe ohne Freigabe-Pflicht → rot), Gründer-API (fremder Mandant 403), Seite im Browser bei 375 px.
+
 ## 30.12.2026: DeepSeek als Standard für Agenten (Freigabe des Betreibers, CHF 1/Tag)
 - **Freigabe:** Der Betreiber hat im Chat am 30.12.2026 ausdrücklich freigegeben: „deepseek standart 1fr“.
 - **Einmalige Einrichtung** (`deepseekStandardEinrichten` in `nemesis-app.js`). Sie greift erst, wenn der DeepSeek-Schlüssel auf dem Server steht (Lab → Werkstatt → KI-Schlüssel), und setzt dann:

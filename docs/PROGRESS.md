@@ -86,6 +86,7 @@ Erfolgskriterien Phase 2:
 | 4-GB-Server | OpenHands/OpenClaw nicht auf dem Server | Oracle-Worker (DEPLOYMENT 2a), auf echter VM noch nicht getestet |
 
 ## Nächster Schritt (für eine neue Sitzung)
+**31.12.2026: Gründer-CEO fertig (Entwicklungsbranch, nicht deployt).** Nach dem Deploy: Kunde „Mein Imperium“ mit Vorlage `gruender` anlegen, Auftrag „Entwickle 5 Software-Ideen, prüfe sie und schlag die beste zur Gründung vor“, Ergebnis auf der Seite „Gründer“ prüfen.
 **30.12.2026 (3): Erster echter Erfolg.** Der Betreiber hat den DeepSeek-Schlüssel eingetragen (gültig) und eine Testmission laufen lassen: fertig nach ca. 5 Minuten, ohne Abbruch (mit echtem Dienst getestet, Angabe des Betreibers; Protokoll-Screenshot steht noch aus). Nächster Schritt: grössere Mission (mehrere Dateien, Tests), Modell-Zählung im Auftrag prüfen.
 **30.12.2026 (2): DeepSeek als Standard für Agenten (CHF 1/Tag), mit Freigabe des Betreibers deployt.** Greift, sobald der Betreiber den DeepSeek-Schlüssel im Lab einträgt. Nächster Schritt: Werkstatt-Auftrag mit Kai laufen lassen und das Protokoll prüfen (Modell-Zählung zeigt, ob DeepSeek antwortet).
 **30.12.2026: Zuverlässigkeit mit Gratis-Modellen (JSON-Reparatur, Werkzeugnamen, Schleifen, lange Dateien, JSON-Modus, Code-Kette) + „Startklar?“ fertig, nicht deployt.** Nächster Schritt: nach dem Deploy einen echten Werkstatt-Auftrag mit Kai laufen lassen und das Protokoll auswerten (welches Modell, wie viele Schritte, Fehler).

@@ -220,7 +220,7 @@ function avatarSvg(av, name, groesse) {
 /* ================= Navigation ================= */
 const SEITEN = [
   ["uebersicht", "◈", "Übersicht"], ["agenten", "◉", "Agenten"], ["auftraege", "▶", "Aufträge"], ["freigaben", "✓", "Freigaben"],
-  ["projekte", "⬡", "Projekte"], ["missionen", "◎", "Missionen"], ["werkstatt", "⌨", "Werkstatt"], ["firmenwissen", "❖", "Firmenwissen"], ["automationen", "⟳", "Automationen"], ["werkzeuge", "⚒", "Werkzeuge"], ["office", "✉", "Office"], ["dateien", "▤", "Dateien"], ["kosten", "₣", "Kosten"], ["audit", "⛨", "Audit-Log"], ["einstellungen", "⚙", "Einstellungen"],
+  ["projekte", "⬡", "Projekte"], ["gruender", "♛", "Gründer"], ["missionen", "◎", "Missionen"], ["werkstatt", "⌨", "Werkstatt"], ["firmenwissen", "❖", "Firmenwissen"], ["automationen", "⟳", "Automationen"], ["werkzeuge", "⚒", "Werkzeuge"], ["office", "✉", "Office"], ["dateien", "▤", "Dateien"], ["kosten", "₣", "Kosten"], ["audit", "⛨", "Audit-Log"], ["einstellungen", "⚙", "Einstellungen"],
 ];
 function nav() {
   const fr = (S.daten.uebersicht && S.daten.uebersicht.freigaben) || 0;
@@ -422,6 +422,21 @@ async function studio() {
     <div class="karte"><div class="tabs">${tabs.map(([k, t]) => `<button class="${tab === k ? "an" : ""}" data-tab="${k}">${t}</button>`).join("")}</div>${body}</div></div>`;
 }
 
+SEITE.gruender = async () => {
+  const d = await mApi("/ideen");
+  const KR = { markt: "Markt", zahlungsbereitschaft: "Zahlung", machbarkeit: "Machbar", vorsprung: "Vorsprung" };
+  const ST = { neu: ["", "neu"], favorit: ["ok", "Favorit"], verworfen: ["err", "verworfen"], gegruendet: ["pink", "gegründet"] };
+  const gr = S.katalog && S.katalog.vorlagen && S.katalog.vorlagen.includes("gruender");
+  return kopf("Gründer", "Gründer-CEOs entwickeln Software-Ideen, prüfen sie mit echten Quellen, gründen mit deiner Freigabe eine Firma in NEMESIS und bauen dort mit eigenen Mitarbeitern das Produkt.") +
+  `<div class="hinweis" style="margin-bottom:12px">Ehrlich: Eine Firma hier ist ein eigener Bereich in NEMESIS, keine Handelsregister-Gründung. Agenten verdienen kein Geld selbst und erfinden keine Zahlen. Gründen und Einstellen brauchen immer deine Freigabe.${gr ? " Start: Agenten → ＋ Neuer Agent → Vorlage <b>gruender</b>, oder einen Auftrag an deinen Gründer-CEO: „Entwickle 5 Software-Ideen, prüfe sie und schlag die beste zur Gründung vor.“" : ""}</div>
+  <div class="karte" style="margin-bottom:14px"><h3>Gegründete Firmen (${d.firmen.length})</h3>${d.firmen.length ? d.firmen.map((f) => `<div style="margin-top:8px"><b>${esc(f.name)}</b> <span class="mut klein">seit ${zeit(f.am)} · ${f.agenten.length} Mitarbeiter: ${esc(f.agenten.map((g) => g.name).join(", "))}</span></div>`).join("") : '<div class="mut">Noch keine. Sobald du eine Gründung freigibst, erscheint sie hier und unter Kunden.</div>'}</div>
+  <h3>Ideen (${d.ideen.length})</h3>
+  ${d.ideen.map((i) => `<div class="karte" style="margin-top:10px;padding:12px"><div class="zeile zw" style="flex-wrap:wrap;gap:6px"><b>${esc(i.titel)}</b><span><span class="chip pink">${i.gesamt}/10</span> <span class="chip ${ST[i.status][0]}">${ST[i.status][1]}</span></span></div>
+    <div class="zeile" style="gap:6px;flex-wrap:wrap;margin-top:6px">${Object.entries(i.bewertung).map(([k, n]) => `<span class="chip">${KR[k] || k} ${n}</span>`).join("")}<span class="chip ${i.belegteQuellen ? "ok" : "warn"}">${i.belegteQuellen} belegte Quelle(n)</span></div>
+    <div class="klein" style="margin-top:8px;overflow-wrap:anywhere"><b>Problem:</b> ${esc(i.problem)}<br><b>Zielgruppe:</b> ${esc(i.zielgruppe)}<br><b>Lösung:</b> ${esc(i.loesung)}<br><b>Umsatz:</b> ${esc(i.umsatzmodell)} ${esc(i.preis || "")}${i.konkurrenz ? `<br><b>Konkurrenz:</b> ${esc(i.konkurrenz)}` : ""}${i.risiken ? `<br><b>Risiken:</b> ${esc(i.risiken)}` : ""}</div>
+    ${i.quellen.length ? `<div class="mut klein" style="margin-top:6px;overflow-wrap:anywhere">${i.quellen.map((q) => (q.belegt ? "✓ " : "? ") + esc(q.url)).join("<br>")}</div>` : ""}
+    ${i.status !== "gegruendet" ? `<div class="zeile" style="gap:6px;margin-top:8px;flex-wrap:wrap">${i.status !== "favorit" ? `<button class="knopf klein" data-ideest="favorit" data-idee="${i.id}">★ Favorit</button>` : ""}${i.status !== "verworfen" ? `<button class="knopf klein gefahr" data-ideest="verworfen" data-idee="${i.id}">Verwerfen</button>` : `<button class="knopf klein" data-ideest="neu" data-idee="${i.id}">Wiederherstellen</button>`}</div>` : ""}</div>`).join("") || '<div class="karte leer">Noch keine Ideen. Gib deinem Gründer-CEO einen Auftrag.</div>'}`;
+};
 SEITE.auftraege = async () => {
   if (S.laufId) return laufDetail();
   S.auto = 4000;
@@ -1052,6 +1067,7 @@ function binde() {
       if (d.dnavgl) { S.dnaVgl = { agent: ENTWURF.id, a: +d.dnavgl, b: +d.dnamit }; return zeichne(); }
       if ("dnavglzu" in d) { S.dnaVgl = null; return zeichne(); }
       if (d.dnazurueck) { if (!confirm("Zu Version " + d.dnazurueck + " zurückkehren? Das wird als neue Version gespeichert; Gehirn und Lektionen bleiben.")) return; const r = await mApi("/agenten/" + ENTWURF.id + "/dna/" + d.dnazurueck + "/wiederherstellen", {}); ENTWURF = null; S.dnaVgl = null; toast("Zurück zu v" + r.zurueckZu + " (jetzt v" + r.version + ")"); return zeichne(); }
+      if (d.ideest) { await mApi("/ideen/" + d.idee + "/status", { status: d.ideest }); toast("Gespeichert"); return zeichne(); }
       if ("ghsuche" in d) { S.ghQ = $("#ghQ").value.trim(); S.ghArt = $("#ghArt").value; return zeichne(); }
       if ("ghneu" in d) { const t = $("#ghNeuText").value.trim(); if (t.length < 3) return toast("Text fehlt", true); const r = await mApi("/agenten/" + ENTWURF.id + "/gehirn", { art: $("#ghNeuArt").value, text: t }); toast(r.zusammengelegt ? "Bekannt, Erinnerung verstärkt" : "Gemerkt"); return zeichne(); }
       if (d.ghspeichern) { const ta = root.querySelector('[data-ghtext="' + d.ghspeichern + '"]'); await mApi("/agenten/" + ENTWURF.id + "/gehirn/" + d.ghspeichern, { text: ta.value }); toast("Gespeichert"); return zeichne(); }

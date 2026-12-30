@@ -174,6 +174,9 @@ function createHttp(engine, opt) {
         return sende(res, 200, { lauf: rest }), true;
       }
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/feedback$/)) && POST) return sende(res, 200, engine.feedback(tid, x[1], await lies(req), A)), true;
+      // Gruender: Ideen-Pipeline und gegruendete Firmen
+      if (q === "/ideen" && !POST) return sende(res, 200, { ideen: engine.ideenListe(tid, { status: String(url.searchParams.get("status") || "") }), firmen: engine.gegruendeteFirmen(tid) }), true;
+      if ((x = q.match(/^\/ideen\/(i[0-9a-f]{10})\/status$/)) && POST) { const b = await lies(req); return sende(res, 200, { idee: engine.ideeStatus(tid, x[1], String(b.status || ""), A) }), true; }
       // Voraussetzungspruefung: gespeicherter Agent (GET) oder Entwurf (POST, z.B. aus dem Generator)
       if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/voraussetzungen$/)) && !POST) return sende(res, 200, engine.voraussetzungen(tid, { id: x[1] })), true;
       if (q === "/agenten/voraussetzungen" && POST) return sende(res, 200, engine.voraussetzungen(tid, await lies(req, 2 * 1048576))), true;
