@@ -65,6 +65,15 @@ Smartphone ─► NEMESIS Command Center (Zentrale) ─► Orchestrator (engine.
 ```
 
 
+## Telegram Bot API: Knöpfe und Rückmeldungen (31.12.2026)
+- Offizielle Doku: https://core.telegram.org/bots/api, `sendMessage` mit `reply_markup` (InlineKeyboardMarkup, `callback_data` 1–64 Bytes), `callback_query` über `getUpdates`, `answerCallbackQuery`.
+- Genutzt für Freigaben aus der Zentrale (`f:j:<code>` / `f:n:<code>`). Nur gekoppelte Chats werden ausgewertet.
+
+## Stripe Payment Links (Agenten-Laden, 31.12.2026)
+- Offizielle Doku: https://docs.stripe.com/payment-links, Nach der Zahlung: https://docs.stripe.com/payment-links/post-payment (Weiterleitung auf eine eigene Adresse).
+- NEMESIS ruft **keine** Stripe-API auf und speichert keine Zahlungsdaten. Der Betreiber erstellt den Link im eigenen Stripe-Konto und trägt ihn ein. Die Weiterleitung zeigt auf die geheime Download-Adresse.
+- Noch nicht umgesetzt: Kaufprüfung per Webhook (`checkout.session.completed`). Mit echtem Stripe ist noch nichts getestet.
+
 ## JSON-Modus der Anbieter (`response_format`, 30.12.2026)
 Agenten-Aufrufe (`anforderungen: ["json"]`) senden `response_format: {"type":"json_object"}` **nur** an Anbieter, die das offiziell dokumentieren. Alle drei verlangen, dass „JSON“ im Prompt steht (die Agenten-Anweisung erfüllt das; sonst wird der Modus nicht gesetzt). Lehnt ein Modell den Modus ab (HTTP 400/422), wird einmal ohne wiederholt. Denk-Modelle (reasoning) bekommen ihn nicht.
 | Anbieter | Quelle |

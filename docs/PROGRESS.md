@@ -86,6 +86,12 @@ Erfolgskriterien Phase 2:
 | 4-GB-Server | OpenHands/OpenClaw nicht auf dem Server | Oracle-Worker (DEPLOYMENT 2a), auf echter VM noch nicht getestet |
 
 ## Nächster Schritt (für eine neue Sitzung)
+**31.12.2026: Telegram-Steuerung, Agent online, Laden fertig (Branch, Deploy wartet auf Freigabe). Agenten mitnehmen und die Agenten-App sind deployed (eac21fa).** Nach dem Deploy mit dem Betreiber durchspielen:
+1. Telegram `/team`, `/an Atlas …`, Knopf „Erlauben“.
+2. In der Zentrale beim Agenten „🌐 Rund um die Uhr online“, Link auf dem Handy öffnen.
+3. „🛒 Verkaufen“ mit einem echten Stripe Payment Link (Weiterleitung auf die Download-Adresse) einmal testen.
+
+Status: Telegram (lokaler Bot-API-Testserver), Link und Laden sind automatisch getestet; mit echtem Telegram und Stripe ist noch nichts getestet.
 **31.12.2026: Agenten mitnehmen fertig (Branch, Deploy wartet auf Freigabe).** Nach dem Deploy: einen Agenten als Programm laden und mit echtem Schlüssel einmal laufen lassen.
 **31.12.2026: 3D-Welt-Upgrade fertig (Branch, Deploy wartet auf Freigabe):** Welt → Firma antippen → „👑 Jetzt starten“ macht daraus eine echte Agenten-Firma. Nach dem Deploy mit dem Betreiber einmal durchspielen.
 **31.12.2026: Gründer-CEO fertig (Entwicklungsbranch, nicht deployt).** Nach dem Deploy: Kunde „Mein Imperium“ mit Vorlage `gruender` anlegen, Auftrag „Entwickle 5 Software-Ideen, prüfe sie und schlag die beste zur Gründung vor“, Ergebnis auf der Seite „Gründer“ prüfen.

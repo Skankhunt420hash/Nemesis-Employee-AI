@@ -9,6 +9,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const AL = require("./agentlink.js");
 
 const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".woff2": "font/woff2" };
@@ -82,8 +83,89 @@ function createHttp(engine, opt) {
     return true;
   }
 
+  /* ----- Agent online: eigener Link fuer EINEN Agenten (/zentrale/a/<token>/...) ----- */
+  async function agentLink(req, res, p) {
+    const m = p.match(/^\/zentrale\/a\/([0-9a-f]{32})(\/.*)?$/); if (!m) return false;
+    const ip = String(req.headers["x-real-ip"] || (req.socket && req.socket.remoteAddress) || "");
+    if (zuViel("alink-ip:" + ip, 400, 60000)) { sende(res, 429, { error: "Zu viele Anfragen" }); return true; }
+    const g = engine.agentPerLink(m[1]);
+    if (!g) { if (zuViel("alink-falsch:" + ip, 30, 3600000)) { sende(res, 429, { error: "Zu viele Anfragen" }); return true; } res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); res.end("Dieser Agenten-Link ist ausgeschaltet oder ungültig."); return true; }
+    const r = m[2] || "", POST = req.method === "POST", tid = g.tid, a = g.agent, AK = "agent-link:" + a.id;
+    if (r === "") { res.writeHead(302, { Location: p + "/" }); res.end(); return true; }
+    if (r === "/") {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex", "X-Frame-Options": "DENY",
+        "Content-Security-Policy": "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'" });
+      res.end(AL.agentSeite()); return true;
+    }
+    const v = r.match(/^\/v\/(.+)$/);
+    if (v && !POST) {
+      let f = null; try { f = engine.agentLinkDatei(tid, g.projekt, decodeURIComponent(v[1])); fs.statSync(f); } catch (e) { f = null; }
+      if (!f) { res.writeHead(404, { "Content-Type": "text/plain" }); res.end("Nicht gefunden"); return true; }
+      res.writeHead(200, { "Content-Type": MIME[path.extname(f).toLowerCase()] || "application/octet-stream", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups; default-src 'self' 'unsafe-inline' data: https:; connect-src 'none'", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" });
+      fs.createReadStream(f).pipe(res); return true;
+    }
+    const url = new URL(req.url, "http://x");
+    try {
+      const eigene = () => engine.laeufeListe(tid).filter((k) => k.agentId === a.id);
+      const meinLauf = (id) => { const l = engine.laufLaden(tid, id); if (l.agentId !== a.id) throw Object.assign(new Error("Kein Zugriff"), { code: 403 }); return l; };
+      if (r === "/api/zustand" && !POST) {
+        const ls = eigene(), ids = new Set(ls.map((k) => k.id));
+        const team = (a.team || []).map((id) => (engine.agentHolen(tid, id) || {}).name).filter(Boolean);
+        return sende(res, 200, { agent: { name: a.name, rolle: a.rolle || "", fachgebiet: a.fachgebiet || "" }, team, werkzeuge: Object.keys(a.werkzeuge || {}).filter((k) => a.werkzeuge[k] !== "aus"),
+          laeufe: ls.slice(0, 12).map((k) => ({ id: k.id, ziel: k.ziel, status: k.status, erstellt: k.erstellt, ergebnis: k.status === "fertig" ? String(engine.laufLaden(tid, k.id).ergebnis || "").slice(0, 400) : "" })),
+          freigaben: engine.freigabenListe(tid).filter((f) => f.lauf && ids.has(f.lauf)).map((f) => ({ lauf: f.lauf, id: f.id, art: f.art, agent: f.agent, werkzeug: f.werkzeug, args: f.args, frage: f.frage, ziel: f.ziel })) }), true;
+      }
+      let x;
+      if ((x = r.match(/^\/api\/lauf\/(l[0-9a-f]{12})$/)) && !POST) {
+        const l = meinLauf(x[1]);
+        return sende(res, 200, { status: l.status, ergebnis: l.ergebnis || l.fehler || "", log: l.log.slice(-80).filter((e) => ["gedanke", "werkzeug", "delegation", "frage", "freigabe", "fehler", "pruefung"].includes(e.typ)).map((e) => ({ typ: e.typ, x: String(e.x || "").slice(0, 600), werkzeug: e.werkzeug, args: e.args ? String(e.args).slice(0, 300) : undefined })) }), true;
+      }
+      if (r === "/api/auftrag" && POST) {
+        if (zuViel("alink-auftrag:" + a.id, 30, 3600000)) return sende(res, 429, { error: "Zu viele Aufträge in dieser Stunde" }), true;
+        const b = await lies(req, 16 * 1024);
+        const l = engine.laufStarten(tid, { agentId: a.id, ziel: String(b.ziel || "").slice(0, 4000), projekt: g.projekt, stunden: 2 }, AK);
+        return sende(res, 200, { lauf: l.id }), true;
+      }
+      if (r === "/api/freigabe" && POST) {
+        const b = await lies(req, 16 * 1024); const l = meinLauf(String(b.lauf || ""));
+        if (!l.freigabe) return sende(res, 400, { error: "Keine offene Entscheidung" }), true;
+        engine.freigabeEntscheiden(tid, l.id, { id: l.freigabe.id, entscheid: b.ja ? "ja" : "nein", antwort: String(b.antwort || "").slice(0, 2000), notiz: String(b.antwort || "").slice(0, 500) }, AK);
+        return sende(res, 200, { ok: true }), true;
+      }
+      if (r === "/api/dateien" && !POST) return sende(res, 200, { dateien: engine.agentLinkDateien(tid, g.projekt) }), true;
+      if (r === "/api/datei" && !POST) {
+        const f = engine.agentLinkDatei(tid, g.projekt, url.searchParams.get("pfad") || ""); const st = fs.statSync(f);
+        if (st.size > 300 * 1024) return sende(res, 200, { inhalt: "(Datei zu gross für die Anzeige: " + Math.ceil(st.size / 1024) + " KB)" }), true;
+        return sende(res, 200, { inhalt: fs.readFileSync(f, "utf8") }), true;
+      }
+      return sende(res, 404, { error: "Unbekannt" }), true;
+    } catch (e) { return sende(res, e.code >= 400 && e.code < 500 ? e.code : e.code === "ENOENT" ? 404 : 400, { error: e.code === "ENOENT" ? "Nicht gefunden" : e.message }), true; }
+  }
+
+  /* ----- Laden: oeffentliche Verkaufsseite + Download nach dem Kauf ----- */
+  async function laden(req, res, p) {
+    const m = p.match(/^\/zentrale\/laden\/([a-z0-9][a-z0-9-]{2,40})(?:\/(ag[0-9a-f]{12})\/([0-9a-f]{32}))?\/?$/); if (!m) return false;
+    const ip = String(req.headers["x-real-ip"] || (req.socket && req.socket.remoteAddress) || "");
+    if (zuViel("laden:" + ip, 120, 3600000)) { sende(res, 429, { error: "Zu viele Anfragen" }); return true; }
+    if (m[2]) {
+      const pr = engine.ladenDownload(m[1], m[2], m[3]);
+      if (!pr) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); res.end("Download nicht gefunden."); return true; }
+      const dn = "agent-" + (String(pr.name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "nemesis") + ".js";
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Content-Disposition": 'attachment; filename="' + dn + '"', "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" });
+      res.end(pr.skript); return true;
+    }
+    const d = engine.ladenOeffentlich(m[1]);
+    if (!d) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); res.end("Dieser Laden ist geschlossen."); return true; }
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'" });
+    res.end(AL.ladenSeite(d)); return true;
+  }
+
   async function handle(req, res, p, adminVomHost) {
     if (await oeffentlich(req, res, p)) return true;
+    if (await agentLink(req, res, p)) return true;
+    if (await laden(req, res, p)) return true;
     if (await vorschau(req, res, p)) return true;
     // Als App installierbar (Handy-Startbildschirm): Manifest + Symbol, ohne Geheimnisse.
     // Relativ zur Manifest-Adresse: Betreiber /k/<Zugang>/zentrale, Kunden /zentrale.
@@ -183,6 +265,10 @@ function createHttp(engine, opt) {
         res.end(pr.skript); return true;
       }
       if (q === "/agenten/import" && POST) return sende(res, 200, engine.agentImportieren(tid, await lies(req, 8 * 1048576), A)), true;
+      // Agent online (eigener Link) und Laden (verkaufen)
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/online$/))) return sende(res, 200, engine.agentOnline(tid, x[1], POST ? await lies(req) : null, A)), true;
+      if (q === "/laden" && !POST) return sende(res, 200, engine.ladenAnsicht(tid, true)), true;
+      if (q === "/laden" && POST) return sende(res, 200, engine.ladenSetzen(tid, await lies(req, 64 * 1024), A)), true;
       // Gruender: Ideen-Pipeline und gegruendete Firmen
       if (q === "/ideen" && !POST) return sende(res, 200, { ideen: engine.ideenListe(tid, { status: String(url.searchParams.get("status") || "") }), firmen: engine.gegruendeteFirmen(tid) }), true;
       if ((x = q.match(/^\/ideen\/(i[0-9a-f]{10})\/status$/)) && POST) { const b = await lies(req); return sende(res, 200, { idee: engine.ideeStatus(tid, x[1], String(b.status || ""), A) }), true; }

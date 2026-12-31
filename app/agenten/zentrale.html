@@ -363,7 +363,8 @@ async function studio() {
   }
   const mitnehmen = tab === "identitaet" && S.agentId !== "neu" ? `<div class="karte" style="margin-bottom:14px;padding:12px" data-mitnehmen><b>⬇ Agent mitnehmen</b>
     <div class="mut klein" style="margin-top:4px">Mit Team und Gehirn. <b>Eigene App</b>: läuft alleine auf jedem Computer mit Node.js und öffnet sich im Browser. Dort chattest du mit ihm und seinem Team, siehst und testest, was er baut, und entwickelst ihn weiter (eigener KI-Schlüssel, Werkzeuge: Dateien, Terminal, Web, Gedächtnis, Team). <b>Sicherung</b>: zum Wiederherstellen oder für eine andere NEMESIS-Installation.</div>
-    <div class="zeile" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="knopf pri" data-agprogramm="${E.id}">⬇ Als eigene App (.js)</button><button class="knopf" data-agpaket="${E.id}">⬇ Sicherung (.json)</button></div></div>` : "";
+    <div class="zeile" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="knopf pri" data-agprogramm="${E.id}">⬇ Als eigene App (.js)</button><button class="knopf" data-agpaket="${E.id}">⬇ Sicherung (.json)</button></div>
+    <div class="zeile" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="knopf" data-agonline="${E.id}">🌐 Rund um die Uhr online (eigener Link)</button><button class="knopf" data-agverkauf="${E.id}">🛒 Verkaufen</button></div></div>` : "";
   if (tab === "identitaet") body = startklar + mitnehmen + `
     ${S.agentId === "neu" ? `<div class="karte" style="margin-bottom:14px;border-color:var(--lila)"><h3>✨ Agent aus Beschreibung</h3>
       <div class="mut klein">Beschreibe, was der Agent können soll. NEMESIS entwirft Rolle, Arbeitsweise, Werkzeuge und Rechte. Du prüfst alles und speicherst selbst.</div>
@@ -924,6 +925,45 @@ SEITE.system = async () => {
 
 /* ================= Dialoge ================= */
 function modal(html) { const d = document.createElement("div"); d.className = "modal"; d.innerHTML = `<div class="in">${html}</div>`; d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-zu]")) d.remove(); }); document.body.appendChild(d); return d; }
+/* Agent online: eigener Link (immer vollstaendige Adresse ohne Betreiber-Zugang, damit nichts Geheimes im Link steht) */
+function zeigeOnline(aid, r) {
+  const url = location.origin + "/zentrale/a/" + r.token + "/";
+  const m = modal(`<h2 style="margin-top:0">🌐 Dein Agent ist online</h2>
+    <div class="klein">Er läuft jetzt auf deinem Server, rund um die Uhr, mit eigener App-Seite. Öffne den Link auf dem Handy und tippe im Browser auf <b>„Zum Home-Bildschirm“</b>. Dann hast du ihn wie eine eigene App.</div>
+    <input class="e" readonly value="${esc(url)}" style="margin-top:10px;width:100%">
+    <div class="zeile" style="gap:8px;margin-top:10px;flex-wrap:wrap"><a class="knopf pri" href="${esc(url)}" target="_blank" rel="noopener">Öffnen</a><button class="knopf" data-x="kopie">Link kopieren</button><button class="knopf" data-x="neu">Neuer Link</button><button class="knopf gefahr" data-x="aus">Ausschalten</button><button class="knopf" data-zu>Schliessen</button></div>
+    <div class="mut klein" style="margin-top:10px">Wichtig: Wer diesen Link hat, kann dem Agenten Aufträge geben. Gib ihn niemandem. Heikle Schritte fragt der Agent trotzdem immer zuerst. „Neuer Link“ macht den alten sofort ungültig.</div>`);
+  m.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-x]"); if (!b) return;
+    try {
+      if (b.dataset.x === "kopie") { await navigator.clipboard.writeText(url).catch(() => {}); return toast("Link kopiert"); }
+      if (b.dataset.x === "neu") { const n = await mApi("/agenten/" + aid + "/online", { an: true, neu: true }); m.remove(); return zeigeOnline(aid, n); }
+      if (b.dataset.x === "aus") { await mApi("/agenten/" + aid + "/online", { an: false }); m.remove(); return toast("Link ausgeschaltet"); }
+    } catch (x) { toast(x.message, true); }
+  });
+}
+/* Laden: Agent zum Verkauf anbieten (Bezahlung ueber eigenen Kauf-Link, z.B. Stripe Payment Link) */
+async function zeigeVerkauf(aid) {
+  const L = await mApi("/laden"), p = L.produkte.find((x) => x.agent === aid) || {};
+  const ladenUrl = location.origin + "/zentrale/laden/" + L.mandant;
+  const dlUrl = p.dl ? ladenUrl + "/" + aid + "/" + p.dl : "";
+  const m = modal(`<h2 style="margin-top:0">🛒 Agent verkaufen</h2>
+    <div class="klein">Andere kaufen deinen Agenten als fertige App-Datei. Das Geld geht direkt an dich, über deinen eigenen Kauf-Link (z.B. ein <b>Stripe Payment Link</b> oder TWINT). NEMESIS verlangt nichts. Das Gehirn (dein privates Wissen) wird <b>nicht</b> mitverkauft.</div>
+    <label class="klein" style="display:block;margin-top:10px">Preis</label><div class="zeile" style="gap:8px"><input class="e" id="vPreis" inputmode="decimal" value="${esc(p.preis || "49")}" style="flex:1"><select class="e" id="vWae" style="width:auto">${["CHF", "EUR", "USD"].map((w) => `<option ${p.waehrung === w ? "selected" : ""}>${w}</option>`).join("")}</select></div>
+    <label class="klein" style="display:block;margin-top:8px">Was kann er? (Text für Käufer)</label><textarea class="e" id="vText" rows="3" style="width:100%">${esc(p.beschreibung || "")}</textarea>
+    <label class="klein" style="display:block;margin-top:8px">Dein Kauf-Link (https://…)</label><input class="e" id="vLink" value="${esc(p.kaufLink || "")}" placeholder="https://buy.stripe.com/…" style="width:100%">
+    <label class="klein" style="display:flex;align-items:flex-start;gap:8px;margin-top:10px"><input type="checkbox" id="vOffen" style="width:auto;flex:none;margin-top:3px" ${L.offen ? "checked" : ""}><span>Laden öffentlich (jeder mit dem Link sieht dein Angebot)</span></label>
+    <div class="zeile" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="knopf pri" data-x="speichern">Speichern</button>${p.preis ? `<button class="knopf gefahr" data-x="weg">Aus dem Laden nehmen</button>` : ""}<button class="knopf" data-zu>Schliessen</button></div>
+    ${p.preis ? `<div class="karte klein" style="margin-top:12px;padding:10px"><b>Dein Laden:</b> ${L.offen ? `<a href="${esc(ladenUrl)}" target="_blank" rel="noopener">${esc(ladenUrl)}</a>` : "noch geschlossen (Häkchen oben setzen)"}
+      <br><br><b>Automatisch liefern:</b> Trag in Stripe beim Payment Link unter „Nach der Zahlung“ → „Kunden auf deine Website weiterleiten“ diese Adresse ein. Dann lädt der Käufer den Agenten direkt nach dem Bezahlen herunter:<input class="e" readonly value="${esc(dlUrl)}" style="width:100%;margin-top:6px"><span class="mut">Diese Adresse nicht öffentlich teilen. Wer sie kennt, kann den Agenten herunterladen.</span></div>` : ""}`);
+  m.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-x]"); if (!b) return;
+    try {
+      if (b.dataset.x === "speichern") { await mApi("/laden", { laden: { offen: m.querySelector("#vOffen").checked, titel: L.titel }, agent: aid, preis: m.querySelector("#vPreis").value, waehrung: m.querySelector("#vWae").value, beschreibung: m.querySelector("#vText").value, kaufLink: m.querySelector("#vLink").value }); toast("Gespeichert"); m.remove(); return zeigeVerkauf(aid); }
+      if (b.dataset.x === "weg") { await mApi("/laden", { agent: aid, entfernen: true }); toast("Aus dem Laden genommen"); m.remove(); }
+    } catch (x) { toast(x.message, true); }
+  });
+}
 async function neuerAuftrag(agentId) {
   const a = (await mApi("/agenten")).agenten;
   if (!a.length) return toast("Erst einen Agenten erstellen", true);
@@ -1027,6 +1067,8 @@ function binde() {
         if (d.agprogramm) modal(`<h2 style="margin-top:0">So startest du den Agenten</h2><ol class="klein" style="line-height:1.7;padding-left:18px"><li>Node.js installieren (nodejs.org), falls noch nicht da.</li><li>Im Terminal im Download-Ordner: <code>node ${esc(name)}</code></li><li>Die App öffnet sich im Browser. Dort unter <b>⚙ KI</b> deinen Schlüssel eintragen (z.B. DeepSeek).</li><li>Auftrag schreiben, fertig. Was er baut, siehst du unter „Dateien &amp; Vorschau“.</li></ol><div class="mut klein">Der Agent arbeitet nur in seinem eigenen Ordner und fragt vor jedem Terminal-Befehl (Knopf „Erlauben“). Mehr: <code>node ${esc(name)} --hilfe</code></div><div class="zeile" style="margin-top:12px"><button class="knopf" data-zu>OK</button></div>`);
         return;
       }
+      if (d.agonline) { zeigeOnline(d.agonline, await mApi("/agenten/" + d.agonline + "/online", { an: true })); return; }
+      if (d.agverkauf) { await zeigeVerkauf(d.agverkauf); return; }
       if ("agimport" in d) {
         const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".json,application/json";
         inp.onchange = async () => { try { const p = JSON.parse(await inp.files[0].text()); const r = await mApi("/agenten/import", p); toast(r.agent.name + " importiert" + (r.team.length ? " (mit " + r.team.length + " Team-Mitgliedern)" : "")); zeichne(); } catch (e) { toast("Import fehlgeschlagen: " + e.message); } };

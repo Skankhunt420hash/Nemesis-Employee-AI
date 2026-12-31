@@ -2,6 +2,33 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 31.12.2026: Telegram-Steuerung, Agent online (eigener Link), Agenten-Laden
+- **Telegram steuert die Zentrale.** Neue Befehle im gekoppelten Betreiber-Chat:
+  - `/team` zeigt alle Agenten und CEOs;
+  - `/an Name Auftrag` startet einen Lauf (gleicher Name in mehreren Firmen: `@firma`);
+  - `/freigaben`, `/ja CODE`, `/nein CODE`, `/antwort CODE Text`, `/laeufe`.
+  - Meldet ein Agent eine Freigabe, schickt der Bot die Nachricht mit den Knöpfen **✅ Erlauben / ✕ Ablehnen** (inline keyboard, `callback_query`).
+  - Ungekoppelte Chats bleiben gesperrt.
+  - Die Basisadresse der Bot API lässt sich für Tests über `NEMESIS_TG_BASIS` setzen.
+- **Agent online:** In der Zentrale bei einem Agenten „🌐 Rund um die Uhr online“ erzeugt einen geheimen Link `/zentrale/a/<32 hex>/` mit einer eigenen Handy-App für genau diesen Agenten:
+  - Aufträge, Live-Protokoll, Freigabe-Knöpfe;
+  - Dateien und Vorschau gebauter Apps (Sandbox-CSP);
+  - eigener Projektordner `agent-<id>`.
+  - Standard: aus. „Neuer Link“ macht den alten ungültig, „Ausschalten“ beendet ihn.
+  - Der Link sieht nur die Läufe dieses Agenten (fremde Läufe: 403). Ratenbremse: 30 Aufträge pro Stunde.
+  - Es gelten die normalen Rechte, Limits und Freigaben der Engine. Kein Agenten-Code läuft im Server-Prozess.
+  - Der Link enthält nie den Betreiber-Zugang, weil er immer aus `origin + /zentrale/a/…` gebaut wird.
+- **Agenten-Laden:** „🛒 Verkaufen“ bietet einen Agenten mit Preis, Text und eigenem Kauf-Link an (z.B. ein Stripe Payment Link). Den Kauf-Link erstellt der Betreiber selbst; NEMESIS ruft keine Zahlungs-API auf.
+  - Die öffentliche Seite `/zentrale/laden/<mandant>` erscheint erst, wenn der Betreiber den Laden ausdrücklich öffnet. Sie ist serverseitig escaped, mit CSP `default-src 'none'`.
+  - Automatische Lieferung: über eine geheime Download-Adresse. Diese trägt man im Payment Link als Weiterleitung nach der Zahlung ein.
+  - Verkauft wird der Agent **ohne Gehirn**, das private Wissen bleibt beim Verkäufer.
+  - Grenze: Wer die Download-Adresse kennt, kann herunterladen. Kaufprüfung per Stripe-Webhook gibt es noch nicht.
+- Tests:
+  - `tests/telegram-zentrale.test.js` (lokaler Telegram-Testserver, echte HTTP-Aufrufe);
+  - `tests/agent-online.test.js` (2 Tests).
+  - Gegenproben: Ohne Agent-Prüfung des Laufs und ohne Gehirn-Entfernung wird der Test jeweils rot.
+  - Browser (375 px): Agent-App, Laden, Zentrale-Dialoge; kein seitliches Scrollen, keine JS-Fehler.
+
 ## 31.12.2026: Agenten-App (jeder heruntergeladene Agent hat seine eigene App)
 - `node agent-name.js` ohne Auftrag startet jetzt die **eigene App** im Browser (nur `127.0.0.1`, Zugang mit zufälligem Token im Link, Browser öffnet sich automatisch). `--konsole` bleibt für das Terminal.
 - Reiter in der App:

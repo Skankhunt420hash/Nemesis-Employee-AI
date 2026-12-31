@@ -1742,6 +1742,78 @@ function createEngine(opt) {
       team: team.map((t) => Object.assign(paketAgent(t), { gehirn: gh(t) })), gehirn: gh(a) };
   }
   function agentProgramm(tid, aid) { const p = agentPaket(tid, aid); return { name: p.agent.name, skript: einzelagent.skript(p) }; }
+  /* ---------- Agent online (eigener Link auf dem Server) + Laden (Agenten verkaufen) ----------
+     online.json pro Mandant: { links: {aid: {token, am}}, laden: {offen, titel}, produkte: {aid: {preis, waehrung, beschreibung, kaufLink, dl, aktiv}} }
+     Standard: alles aus. Der Link gibt Zugriff auf genau EINEN Agenten (Auftraege, Freigaben, eigener Projektordner). */
+  const onlineLaden = (tid) => Object.assign({ links: {}, laden: { offen: false, titel: "" }, produkte: {} }, liesJson(datei(tid, "online.json"), {}));
+  const onlineSchreiben = (tid, o) => schreibJson(datei(tid, "online.json"), o);
+  const agentProjekt = (aid) => "agent-" + String(aid).replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 30);
+  function agentOnline(tid, aid, b, akteur) {
+    const a = agentHolen(tid, aid); if (!a) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 });
+    const o = onlineLaden(tid);
+    if (b && b.an) { if (!o.links[a.id] || b.neu) o.links[a.id] = { token: crypto.randomBytes(16).toString("hex"), am: iso() }; }
+    else if (b && b.an === false) delete o.links[a.id];
+    if (b && (b.an !== undefined)) { onlineSchreiben(tid, o); audit(tid, akteur, b.an ? "agent.online" : "agent.offline", { agent: a.id, neu: !!b.neu }); }
+    const l = o.links[a.id];
+    return { an: !!l, token: l ? l.token : "", am: l ? l.am : null, projekt: agentProjekt(a.id) };
+  }
+  function agentPerLink(token) {
+    if (!/^[0-9a-f]{32}$/.test(String(token || ""))) return null;
+    for (const m of mandanten()) {
+      const o = onlineLaden(m.id);
+      for (const aid of Object.keys(o.links)) {
+        const t = o.links[aid].token;
+        if (t && crypto.timingSafeEqual(Buffer.from(sha(t)), Buffer.from(sha(token)))) { const a = agentHolen(m.id, aid); if (a) return { tid: m.id, agent: a, projekt: agentProjekt(aid) }; }
+      }
+    }
+    return null;
+  }
+  function agentLinkDateien(tid, projekt) {
+    const basis = projektOrdner(tid, projekt), out = [];
+    const geh = (d, rel) => { let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch (e) {} for (const x of l) { if (out.length >= 300 || x.name.startsWith(".") || x.name === "node_modules") continue; const r = rel ? rel + "/" + x.name : x.name; if (x.isDirectory()) geh(path.join(d, x.name), r); else { let g = 0; try { g = fs.statSync(path.join(d, x.name)).size; } catch (e) {} out.push({ pfad: r, bytes: g }); } } };
+    geh(basis, ""); return out;
+  }
+  function agentLinkDatei(tid, projekt, rel) { const basis = projektOrdner(tid, projekt); const f = sichererPfad(basis, String(rel || "index.html")); if (fs.statSync(f).isDirectory()) return path.join(f, "index.html"); return f; }
+  const PREIS_RE = /^\d{1,5}([.]\d{1,2})?$/;
+  function ladenSetzen(tid, b, akteur) {
+    const o = onlineLaden(tid);
+    if (b.laden) { o.laden.offen = !!b.laden.offen; o.laden.titel = kurz(String(b.laden.titel || ""), 80); }
+    if (b.agent) {
+      const a = agentHolen(tid, b.agent); if (!a) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 });
+      if (b.entfernen) delete o.produkte[a.id];
+      else {
+        const preis = String(b.preis == null ? "" : b.preis).trim().replace(",", ".");
+        if (!PREIS_RE.test(preis)) throw Object.assign(new Error("Preis als Zahl angeben, z.B. 49"), { code: 400 });
+        const link = String(b.kaufLink || "").trim();
+        if (link && !/^https:\/\/[^\s"'<>]{4,400}$/.test(link)) throw Object.assign(new Error("Kauf-Link muss mit https:// beginnen"), { code: 400 });
+        const alt = o.produkte[a.id] || {};
+        o.produkte[a.id] = { preis, waehrung: /^(CHF|EUR|USD)$/.test(b.waehrung) ? b.waehrung : "CHF", beschreibung: kurz(String(b.beschreibung || ""), 1500), kaufLink: link, dl: alt.dl || crypto.randomBytes(16).toString("hex"), aktiv: b.aktiv !== false, am: iso() };
+      }
+    }
+    onlineSchreiben(tid, o); audit(tid, akteur, "laden.aendern", { offen: o.laden.offen, agent: b.agent || null, entfernen: !!b.entfernen });
+    return ladenAnsicht(tid, true);
+  }
+  function ladenAnsicht(tid, intern) {
+    const o = onlineLaden(tid), m = mandantLaden(tid);
+    const produkte = [];
+    for (const aid of Object.keys(o.produkte)) {
+      const p = o.produkte[aid], a = agentHolen(tid, aid); if (!a || (!intern && !p.aktiv)) continue;
+      const team = (a.team || []).map((id) => (agentHolen(tid, id) || {}).name).filter(Boolean);
+      produkte.push(Object.assign({ agent: aid, name: a.name, rolle: a.rolle || "", fachgebiet: a.fachgebiet || "", avatar: a.avatar || null, werkzeuge: Object.keys(a.werkzeuge || {}).filter((k) => a.werkzeuge[k] !== "aus"), team,
+        preis: p.preis, waehrung: p.waehrung, beschreibung: p.beschreibung, kaufLink: p.kaufLink, aktiv: p.aktiv }, intern ? { dl: p.dl } : {}));
+    }
+    return { mandant: tid, firma: m.name, offen: !!o.laden.offen, titel: o.laden.titel || m.name, produkte };
+  }
+  function ladenOeffentlich(tid) { let o; try { o = onlineLaden(tid); mandantLaden(tid); } catch (e) { return null; } return o.laden.offen ? ladenAnsicht(tid, false) : null; }
+  function ladenDownload(tid, aid, dl) {
+    let o; try { o = onlineLaden(tid); } catch (e) { return null; }
+    const p = o.produkte[aid]; if (!p || !p.aktiv || !/^[0-9a-f]{32}$/.test(String(dl || ""))) return null;
+    if (!crypto.timingSafeEqual(Buffer.from(sha(p.dl)), Buffer.from(sha(dl)))) return null;
+    audit(tid, "kaeufer", "laden.download", { agent: aid });
+    // Verkaufte Fassung: ohne Gehirn (privates Wissen bleibt beim Verkaeufer)
+    const pk = agentPaket(tid, aid); pk.gehirn = []; for (const t of pk.team || []) t.gehirn = []; pk.quelle = "laden";
+    return { name: pk.agent.name, skript: einzelagent.skript(pk) };
+  }
   function agentImportieren(tid, p, akteur) {
     if (!p || p.format !== "nemesis-agent-1" || !p.agent || typeof p.agent !== "object") throw Object.assign(new Error("Kein NEMESIS-Agenten-Paket (format nemesis-agent-1)"), { code: 400 });
     mandantLaden(tid);
@@ -1885,7 +1957,7 @@ function createEngine(opt) {
     dokumentLesen: (tid, rel) => fs.readFileSync(sichererPfad(path.join(mDir(tid), "dokumente"), rel), "utf8"),
     vorschauDatei,
     // intern fuer Werkzeuge
-    _office, _officeAendern, _entwurfSenden, _gedaechtnis, _delegieren, _mandantDir: mDir, _gehirn: gehirn, _gruender: gruender, _firmaGruenden, _mitarbeiterEinstellen, firmaAnlegen, firmaStatus, agentPaket, agentProgramm, agentImportieren,
+    _office, _officeAendern, _entwurfSenden, _gedaechtnis, _delegieren, _mandantDir: mDir, _gehirn: gehirn, _gruender: gruender, _firmaGruenden, _mitarbeiterEinstellen, firmaAnlegen, firmaStatus, agentPaket, agentProgramm, agentImportieren, agentOnline, agentPerLink, agentLinkDateien, agentLinkDatei, ladenSetzen, ladenAnsicht, ladenOeffentlich, ladenDownload,
     ideenListe: (tid, o) => { mandantLaden(tid); return gruender.liste(tid, o); },
     ideeStatus: (tid, id, st, akteur) => gruender.status(tid, id, st, akteur),
     gegruendeteFirmen: (tid) => mandanten().map((m) => ({ m, v: liesJson(datei(m.id, "mandant.json"), {}) })).filter((x) => x.v.gegruendet && x.v.gegruendet.von === tid).map((x) => ({ id: x.m.id, name: x.m.name, am: x.v.gegruendet.am, idee: x.v.gegruendet.idee, agenten: agentenLaden(x.m.id).map((g) => ({ name: g.name, rolle: g.rolle })) })),
