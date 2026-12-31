@@ -133,7 +133,7 @@ function createMissionen(d) {
     const m = { id: "mi" + crypto.randomBytes(6).toString("hex"), mandant: tid, titel: kurz(b.titel || ziel.split("\n")[0], 120), art: b.art === "vision" ? "vision" : "fertigstellen",
       ziel, anforderungen, kriterien, projekt, agentId: ag.id, agentName: ag.name, status: "analyse", iteration: 0,
       maxIterationen: Math.max(1, Math.min(Number(b.maxIterationen) || 6, 20)), stundenProLauf: Math.max(0.1, Math.min(Number(b.stunden) || 1, 6)),
-      diagnose: null, laeufe: [], berichte: [], signaturen: [], log: [], erstellt: iso(jetzt()), ende: null, akteur };
+      mindestensEinLauf: !!b.mindestensEinLauf, diagnose: null, laeufe: [], berichte: [], signaturen: [], log: [], erstellt: iso(jetzt()), ende: null, akteur };
     log(m, "Mission angelegt von " + akteur); speichern(m);
     d.audit(tid, akteur, "mission.angelegt", { mission: m.id, projekt, agent: ag.id, kriterien: kriterien.map((k) => k.id) });
     schritt(tid, m.id).catch((e) => console.warn("[mission] " + e.message));
@@ -173,7 +173,8 @@ function createMissionen(d) {
         const pflichtFehl = ergebnisse.filter((e) => !e.ok && (m.kriterien.find((k) => k.id === e.id) || {}).pflicht);
         log(m, "Quality Guardian (Iteration " + m.iteration + "): " + ergebnisse.filter((e) => e.ok).length + "/" + ergebnisse.length + " bestanden");
         d.audit(tid, "system", "mission.pruefung", { mission: id, iteration: m.iteration, bestanden: ergebnisse.filter((e) => e.ok).map((e) => e.id), durchgefallen: ergebnisse.filter((e) => !e.ok).map((e) => e.id) });
-        if (!pflichtFehl.length) {
+        // Weiterentwicklung: mindestens ein Arbeitsdurchgang, auch wenn die alten Kriterien schon bestehen
+        if (!pflichtFehl.length && !(m.mindestensEinLauf && m.iteration === 0)) {
           m.status = "abgeschlossen"; m.ende = iso(jetzt()); log(m, "ABGESCHLOSSEN: alle Pflicht-Kriterien objektiv bestanden"); speichern(m);
           d.audit(tid, "system", "mission.abgeschlossen", { mission: id, iterationen: m.iteration });
           d.melde({ mandant: tid, mission: id, status: "fertig", agent: m.agentName, ziel: m.titel, ergebnis: "Mission abgeschlossen: alle " + ergebnisse.length + " Kriterien bestanden (" + m.iteration + " Iterationen)." });

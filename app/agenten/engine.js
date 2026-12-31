@@ -381,6 +381,7 @@ const { createGehirn } = require("./gehirn.js");
 const { createDna } = require("./dna.js");
 const { createGruender } = require("./gruender.js");
 const einzelagent = require("./einzelagent.js");
+const { createBuilder } = require("./builder.js");
 const { createMissionen } = require("./mission.js");
 
 /* ---------------------------------------------------------------------
@@ -1103,7 +1104,7 @@ function createEngine(opt) {
         _statistik(tid, l.agentId, (s) => { s.laeufe++; if (l.status === "fertig") s.erfolgreich++; s.werkzeuge += l.zaehler.werkzeuge; });
         if (!l.eltern) melde({ mandant: tid, lauf: id, status: l.status, agent: l.agentName, ziel: kurz(l.ziel, 120), ergebnis: kurz(l.ergebnis || l.fehler, 300) });
         if (["fertig", "fehler"].includes(l.status)) { try { const g = gehirn.lernenAusLauf(tid, l.agentId, l); if (g.length) { log(l, "gedanke", { x: "Gehirn: " + g.length + " Erinnerung" + (g.length === 1 ? "" : "en") + " gelernt (" + [...new Set(g.map((e) => e.art))].join(", ") + ")" }); laufSpeichern(l); } } catch (e) { console.warn("[gehirn] " + e.message); } }
-        if (!l.eltern && ["fertig", "fehler", "gestoppt"].includes(l.status)) { try { projekte.laufBeendet(tid, l); } catch (e) { console.warn("[projekte] " + e.message); } try { missionen.laufBeendet(tid, l); } catch (e) { console.warn("[mission] " + e.message); } }
+        if (!l.eltern && ["fertig", "fehler", "gestoppt"].includes(l.status)) { try { projekte.laufBeendet(tid, l); } catch (e) { console.warn("[projekte] " + e.message); } try { missionen.laufBeendet(tid, l); } catch (e) { console.warn("[mission] " + e.message); } try { builder.laufBeendet(tid, l); } catch (e) { console.warn("[builder] " + e.message); } }
       }
       pumpe();
     }
@@ -1472,7 +1473,7 @@ function createEngine(opt) {
       l.status = "gestoppt"; l.ende = iso(); log(l, "stopp", { x: "Gestoppt von " + akteur }); laufSpeichern(l);
       audit(tid, akteur, "lauf.gestoppt", { lauf: id });
       const w = kindWarter.get(id); if (w) w();
-      if (!z && !l.eltern) { try { projekte.laufBeendet(tid, l); } catch (e) {} try { missionen.laufBeendet(tid, l); } catch (e) {} }
+      if (!z && !l.eltern) { try { projekte.laufBeendet(tid, l); } catch (e) {} try { missionen.laufBeendet(tid, l); } catch (e) {} try { builder.laufBeendet(tid, l); } catch (e) {} }
     }
     // Kinder mitstoppen
     for (const k of laeufeListe(tid).filter((x) => x.eltern === id && !["fertig", "fehler", "gestoppt"].includes(x.status))) stoppe(tid, k.id, akteur);
@@ -1919,6 +1920,9 @@ function createEngine(opt) {
   /* ---------- Missionen: Finish My Project (Project Doctor + Infinity Loop + Quality Guardian) ---------- */
   const missionen = createMissionen({ datei, liesJson, schreibJson, audit, melde, laufStarten, laufLaden, stoppe, agentHolen, projektOrdner, sicherer: sichererPfad, sandbox, mandanten, notaus: () => !!GLOBAL.notaus, jetzt });
 
+  /* ---------- Premium-Builder: Auftrag -> Plan -> Team -> Mission bis geprueft -> live (builder.js) ---------- */
+  const builder = createBuilder({ datei, liesJson, schreibJson, audit, melde, laufStarten, laufLaden, stoppe, agentHolen, agentenLaden, agentSpeichern, VORLAGEN, missionen, jsonAus, sandbox, mandanten, jetzt });
+
   /* ---------- Projekte: grosser Auftrag -> Team (projekte.js) ---------- */
   const projekte = createProjekte({ datei, liesJson, schreibJson, agentenLaden, laufStarten, laufLaden, stoppe, llmFn, audit, mandantLaden, mandanten, zaehle, verbrauch, melde, jetzt });
 
@@ -1934,6 +1938,7 @@ function createEngine(opt) {
     // Firmenwissen
     _firmenwissen: firmenwissen,
     // Missionen (Finish My Project)
+    _builder: builder, bauNeu: builder.neu, bautenListe: builder.liste, bauAnsicht: builder.ansicht, bauLive: builder.live, bauPerLiveToken: builder.perLiveToken, bauWeiter: builder.weiter, bauStoppen: builder.stoppen,
     _missionen: missionen, missionNeu: missionen.neu, missionenListe: missionen.liste, missionLaden: missionen.laden, missionStoppen: missionen.stoppen, missionFortsetzen: missionen.fortsetzen,
     // Werkstatt
     werkstattProjekte, werkstattSchreiben, werkstattBefehl, werkstattImport, werkstattZip,

@@ -86,6 +86,7 @@ Erfolgskriterien Phase 2:
 | 4-GB-Server | OpenHands/OpenClaw nicht auf dem Server | Oracle-Worker (DEPLOYMENT 2a), auf echter VM noch nicht getestet |
 
 ## Nächster Schritt (für eine neue Sitzung)
+**31.12.2026: Premium-Builder fertig (Branch, Deploy wartet auf Freigabe).** Nach dem Deploy mit dem Betreiber einen echten Bau mit DeepSeek durchspielen (Zentrale → 🚀 Builder). Danach dauerhafte Daten für Live-Produkte (Speicher auf dem Server statt nur im Browser) und einen stärkeren Modell-Modus für grosse Bauten (nur mit Budget-Freigabe). Betreiber-Wunsch: keine einfachen Einzel-Agenten vorschlagen, nur Premium-Fähigkeiten.
 **31.12.2026: Telegram-Steuerung, Agent online, Laden fertig (Branch, Deploy wartet auf Freigabe). Agenten mitnehmen und die Agenten-App sind deployed (eac21fa).** Nach dem Deploy mit dem Betreiber durchspielen:
 1. Telegram `/team`, `/an Atlas …`, Knopf „Erlauben“.
 2. In der Zentrale beim Agenten „🌐 Rund um die Uhr online“, Link auf dem Handy öffnen.

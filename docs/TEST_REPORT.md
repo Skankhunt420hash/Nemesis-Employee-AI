@@ -1,5 +1,7 @@
 # Testbericht (tatsächliche Ergebnisse)
 
+**31.12.2026 (Premium-Builder):** `npm test` 160 bestanden / 0 fehlgeschlagen / 3 übersprungen. Mit echtem Modell ist noch nichts getestet.
+
 **31.12.2026 (Telegram-Steuerung, Agent online, Laden):** `npm test` 159 bestanden / 0 fehlgeschlagen / 3 übersprungen. Mit echtem Telegram und echtem Stripe ist noch nichts getestet.
 
 **31.12.2026 (Agenten-App):** `npm test` 156 bestanden / 0 fehlgeschlagen / 3 übersprungen.

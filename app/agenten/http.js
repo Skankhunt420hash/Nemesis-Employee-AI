@@ -162,8 +162,31 @@ function createHttp(engine, opt) {
     res.end(AL.ladenSeite(d)); return true;
   }
 
+  /* ----- Premium-Builder: live gestelltes Produkt (/zentrale/live/<token>/...) ----- */
+  const SPEICHER_ERSATZ = '<script>(function(){function M(){var d={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}try{window.localStorage.length}catch(e){try{Object.defineProperty(window,"localStorage",{value:M(),configurable:true});Object.defineProperty(window,"sessionStorage",{value:M(),configurable:true})}catch(x){}}})();</script>';
+  async function liveProdukt(req, res, p) {
+    const m = p.match(/^\/zentrale\/live\/([0-9a-f]{32})(\/.*)?$/); if (!m) return false;
+    const ip = String(req.headers["x-real-ip"] || (req.socket && req.socket.remoteAddress) || "");
+    if (zuViel("live:" + ip, 600, 60000)) { sende(res, 429, { error: "Zu viele Anfragen" }); return true; }
+    const g = engine.bauPerLiveToken(m[1]);
+    if (!g) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); res.end("Nicht (mehr) online."); return true; }
+    if (!m[2]) { res.writeHead(302, { Location: p + "/" }); res.end(); return true; }
+    let f = null; try { f = engine.agentLinkDatei(g.tid, g.projekt, decodeURIComponent(m[2].slice(1)) || "index.html"); fs.statSync(f); } catch (e) { f = null; }
+    if (!f) { res.writeHead(404, { "Content-Type": "text/plain" }); res.end("Nicht gefunden"); return true; }
+    const ext = path.extname(f).toLowerCase();
+    const kopf = { "Content-Type": MIME[ext] || "application/octet-stream", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads; default-src 'self' 'unsafe-inline' data: blob: https:; connect-src https:" };
+    if (ext === ".html" || ext === ".htm") {
+      let t = fs.readFileSync(f, "utf8");
+      t = /<head[^>]*>/i.test(t) ? t.replace(/<head[^>]*>/i, (h) => h + SPEICHER_ERSATZ) : SPEICHER_ERSATZ + t;
+      res.writeHead(200, kopf); res.end(t); return true;
+    }
+    res.writeHead(200, kopf); fs.createReadStream(f).pipe(res); return true;
+  }
+
   async function handle(req, res, p, adminVomHost) {
     if (await oeffentlich(req, res, p)) return true;
+    if (await liveProdukt(req, res, p)) return true;
     if (await agentLink(req, res, p)) return true;
     if (await laden(req, res, p)) return true;
     if (await vorschau(req, res, p)) return true;
@@ -265,6 +288,13 @@ function createHttp(engine, opt) {
         res.end(pr.skript); return true;
       }
       if (q === "/agenten/import" && POST) return sende(res, 200, engine.agentImportieren(tid, await lies(req, 8 * 1048576), A)), true;
+      // Premium-Builder
+      if (q === "/bauten" && !POST) return sende(res, 200, { bauten: engine.bautenListe(tid) }), true;
+      if (q === "/bauten" && POST) return sende(res, 200, { bau: engine.bauNeu(tid, await lies(req, 64 * 1024), A) }), true;
+      if ((x = q.match(/^\/bauten\/(bu[0-9a-f]{12})$/)) && !POST) return sende(res, 200, { bau: engine.bauAnsicht(tid, x[1]) }), true;
+      if ((x = q.match(/^\/bauten\/(bu[0-9a-f]{12})\/live$/)) && POST) return sende(res, 200, { bau: engine.bauLive(tid, x[1], (await lies(req)).an !== false, A) }), true;
+      if ((x = q.match(/^\/bauten\/(bu[0-9a-f]{12})\/weiter$/)) && POST) return sende(res, 200, { bau: engine.bauWeiter(tid, x[1], await lies(req, 64 * 1024), A) }), true;
+      if ((x = q.match(/^\/bauten\/(bu[0-9a-f]{12})\/stopp$/)) && POST) return sende(res, 200, { bau: engine.bauStoppen(tid, x[1], A) }), true;
       // Agent online (eigener Link) und Laden (verkaufen)
       if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/online$/))) return sende(res, 200, engine.agentOnline(tid, x[1], POST ? await lies(req) : null, A)), true;
       if (q === "/laden" && !POST) return sende(res, 200, engine.ladenAnsicht(tid, true)), true;

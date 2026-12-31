@@ -2,6 +2,23 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 31.12.2026: Premium-Builder (ein Auftrag, ein fertiges, geprüftes Produkt)
+- Neue Seite **🚀 Builder** in der Zentrale. Sie ist auf dem Handy in der unteren Leiste und zeigt jetzt 5 Seiten plus „Mehr“.
+- Neues Modul `app/agenten/builder.js`. Der Ablauf:
+  1. **Planung:** Der Builder-CEO recherchiert (nur echte, mit `web_lesen` gelesene Quellen). Er schreibt `PLAN.md` und gibt prüfbare Abnahmekriterien als JSON zurück. Ungültige Kriterien werden verworfen. Befehls-Kriterien gelten nur mit Sandbox. Die Grundkriterien `index.html` und `viewport` gelten immer.
+  2. **Team:** Builder-CEO, Builder-Entwickler (mit Delegation an den Tester) und Builder-Tester entstehen bei Bedarf im eigenen Bereich und werden danach wiederverwendet.
+  3. **Bauen:** Eine Mission (Infinity Loop + Quality Guardian) läuft mit dem Entwickler, bis alle Pflicht-Kriterien objektiv bestanden sind; schlägt eine Prüfung fehl, folgt ein Reparatur-Durchgang. Es gibt höchstens 8 Durchgänge, Stillstand führt zu „Braucht dich“.
+  4. **Bereit:** Der Fortschritt wird aus echten Zuständen berechnet. **Live stellen** kann nur der Mensch, und erst nach bestandener Prüfung (sonst 409).
+  5. **Weiterbauen:** Ein neuer Wunsch startet eine neue Mission im selben Projekt (neu: `mindestensEinLauf`, damit gearbeitet wird, auch wenn die alten Kriterien schon bestehen). Ein angehaltener Bau lässt sich mit „Fertig bauen“ fortsetzen.
+- Live-Produkt unter `/zentrale/live/<32 hex>/`:
+  - CSP `sandbox` ohne `allow-same-origin` (kein Zugriff auf die Zentrale), Pfadschutz.
+  - Ein eingebauter Speicher-Ersatz sorgt dafür, dass Apps mit `localStorage` laufen. Grenze: Die Daten bleiben nur bis zum Neuladen (in der Oberfläche so beschrieben).
+- Höchstens 3 gleichzeitige Bauten pro Bereich. Es gelten die Kosten- und Tageslimits des Bereichs.
+- Tests:
+  - `tests/builder.test.js`: Plan, Team, Reparatur bis geprüft, Live erst danach, Isolation, Weiterbauen, Offline, Stopp und Wiederverwendung des Teams.
+  - Gegenprobe: Ohne die „erst fertig, dann live“-Sperre wird der Test rot.
+  - Browser (iPhone-Grösse): Auftrag, Fortschritt, Kriterien-Haken, „Live stellen“; die Live-App ist bedienbar (Buchen inklusive Speicher), keine JS-Fehler, kein seitliches Scrollen.
+
 ## 31.12.2026: Telegram-Steuerung, Agent online (eigener Link), Agenten-Laden
 - **Telegram steuert die Zentrale.** Neue Befehle im gekoppelten Betreiber-Chat:
   - `/team` zeigt alle Agenten und CEOs;
