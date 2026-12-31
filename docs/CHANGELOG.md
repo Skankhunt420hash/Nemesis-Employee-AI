@@ -2,6 +2,21 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 31.12.2026: Agenten-App (jeder heruntergeladene Agent hat seine eigene App)
+- `node agent-name.js` ohne Auftrag startet jetzt die **eigene App** im Browser (nur `127.0.0.1`, Zugang mit zufälligem Token im Link, Browser öffnet sich automatisch). `--konsole` bleibt für das Terminal.
+- Reiter in der App:
+  - **💬 Chat** mit dem Agenten oder einem Team-Mitglied, Live-Protokoll (Gedanken, Werkzeuge, Delegation, Ergebnis). Freigaben laufen über die Knöpfe „Erlauben/Ablehnen“ statt j/n. Die letzten Aufträge der Sitzung fliessen als Kontext ein.
+  - **📁 Dateien & Vorschau:** Was der Agent baut, lässt sich ansehen, und gebaute Web-Apps lassen sich direkt ausprobieren (Sandbox-CSP, Pfadschutz).
+  - **🧠 Gehirn:** Wissen ansehen, beibringen, löschen.
+  - **🧬 Agent entwickeln:** Name, Rolle, Ton, Ziele und Anweisungen für Chef und Team bearbeiten. Das bleibt gespeichert (`.agent-<name>.json`). Mit „Für NEMESIS sichern“ entsteht ein gültiges `nemesis-agent-1`-Paket zum Importieren in die Zentrale.
+  - **⚙ KI:** Schlüssel für DeepSeek, Groq oder einen eigenen OpenAI-kompatiblen Anbieter direkt in der App eintragen. Er bleibt lokal in `.ki.json` mit Dateirechten 600.
+- Terminal-Befehle laufen jetzt asynchron, damit die App während eines Befehls bedienbar bleibt.
+- Tests: zweiter Test in `tests/einzelagent.test.js` mit echtem Prozess und HTTP:
+  - Token-Schutz von Seite und API, KI-Schlüssel über die App (Dateirechte);
+  - Agent entwickeln wirkt im Prompt, Freigabe-Knopf, Befehl erst nach Erlaubnis;
+  - Vorschau mit Sandbox, Pfadschutz, Export und Import zurück in die Engine, Änderungen bleiben erhalten.
+  - Im Browser auf Handy-Grösse geprüft: Chat, Freigabe, Vorschau, Agent-Reiter, kein seitliches Scrollen, keine JS-Fehler.
+
 ## 31.12.2026: Agenten mitnehmen (Programm, Sicherung, Import)
 - **Avatar Studio → Identität → „⬇ Agent mitnehmen“**:
   - **Als Programm (.js):** eine einzige Datei ohne Abhängigkeiten (Node ≥ 18) mit Agent, Team und Gehirn. Start mit `node agent-name.js "Auftrag"` oder als Gespräch ohne Auftrag. `--info`, `--hilfe`, `--agent <Team-Mitglied>`, `--ordner`, `--autonom`.
