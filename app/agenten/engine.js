@@ -380,6 +380,7 @@ const { createFirmenwissen } = require("./firmenwissen.js");
 const { createGehirn } = require("./gehirn.js");
 const { createDna } = require("./dna.js");
 const { createGruender } = require("./gruender.js");
+const einzelagent = require("./einzelagent.js");
 const { createMissionen } = require("./mission.js");
 
 /* ---------------------------------------------------------------------
@@ -1729,6 +1730,31 @@ function createEngine(opt) {
     audit(tid, "agent:" + c.agent.id, "firma.gegruendet", { firma: r.firma, name: r.name, idee: idee.id });
     return { firma: r.firma, name: r.name, ceo: r.ceo.name, autopilot: r.autopilot, hinweis: "Firma in NEMESIS angelegt (kein Handelsregister). Der CEO arbeitet werktags um 07:30 mit Autopilot (hoechstens 2 Zyklen/Tag, CHF 1/Tag)." };
   }
+  /* ---------- Agenten mitnehmen: Paket (JSON) zum Sichern/Importieren und als eigenstaendiges Programm ---------- */
+  const PAKET_FELDER = ["name", "rolle", "fachgebiet", "persoenlichkeit", "anweisungen", "werkzeuge", "autonomie", "mandat", "avatar", "modell", "limits"];
+  const paketAgent = (a) => { const x = {}; for (const k of PAKET_FELDER) if (a[k] !== undefined) x[k] = JSON.parse(JSON.stringify(a[k])); x.id = a.id; return x; };
+  function agentPaket(tid, aid) {
+    const a = agentHolen(tid, aid); if (!a) throw Object.assign(new Error("Agent nicht gefunden"), { code: 404 });
+    const team = (a.team || []).map((t) => agentHolen(tid, t)).filter((t) => t && t.id !== a.id).slice(0, 15);
+    const gh = (x) => gehirn.exportieren(tid, x.id).eintraege.slice(0, 500).map((e) => ({ art: e.art, text: e.text }));
+    audit(tid, "export", "agent.paket", { agent: a.id, team: team.length });
+    return { format: "nemesis-agent-1", exportiert: iso(), quelle: "NEMESIS Employee " + VERSION, agent: Object.assign(paketAgent(a), { team: team.map((t) => t.name) }),
+      team: team.map((t) => Object.assign(paketAgent(t), { gehirn: gh(t) })), gehirn: gh(a) };
+  }
+  function agentProgramm(tid, aid) { const p = agentPaket(tid, aid); return { name: p.agent.name, skript: einzelagent.skript(p) }; }
+  function agentImportieren(tid, p, akteur) {
+    if (!p || p.format !== "nemesis-agent-1" || !p.agent || typeof p.agent !== "object") throw Object.assign(new Error("Kein NEMESIS-Agenten-Paket (format nemesis-agent-1)"), { code: 400 });
+    mandantLaden(tid);
+    const vorhanden = agentenLaden(tid); if (vorhanden.length + 1 + (p.team || []).length > 60) throw Object.assign(new Error("Zu viele Agenten in diesem Bereich"), { code: 400 });
+    const nameFrei = (n) => { n = kurz(String(n || "Agent"), 40); let x = n, i = 2; while (agentenLaden(tid).some((g) => g.name.toLowerCase() === x.toLowerCase())) x = kurz(n, 34) + " " + i++; return x; };
+    const neu = (x) => { const b = {}; for (const k of PAKET_FELDER) if (x[k] !== undefined) b[k] = x[k]; b.name = nameFrei(x.name); return agentSpeichern(tid, b, akteur); };
+    const lernen = (ag, liste) => { let n = 0; for (const e of (Array.isArray(liste) ? liste : []).slice(0, 500)) { try { gehirn.merken(tid, ag.id, { art: e.art, text: e.text }, akteur); n++; } catch (x) {} } return n; };
+    const team = (Array.isArray(p.team) ? p.team : []).slice(0, 15).map((t) => { const g = neu(t); lernen(g, t.gehirn); return g; });
+    let haupt = neu(p.agent); const eintraege = lernen(haupt, p.gehirn);
+    if (team.length) haupt = agentSpeichern(tid, Object.assign({}, haupt, { team: team.map((t) => t.id) }), akteur);
+    audit(tid, akteur, "agent.importiert", { agent: haupt.id, team: team.length, gehirn: eintraege });
+    return { agent: haupt, team: team.map((t) => ({ id: t.id, name: t.name })), gehirn: eintraege };
+  }
   /** Werkzeug mitarbeiter_einstellen (nach Freigabe): Agent aus Vorlage im eigenen Mandanten, ins Team des CEOs */
   function _mitarbeiterEinstellen(c, a) {
     const tid = c.mandant.id, v = String(a.vorlage || "");
@@ -1859,7 +1885,7 @@ function createEngine(opt) {
     dokumentLesen: (tid, rel) => fs.readFileSync(sichererPfad(path.join(mDir(tid), "dokumente"), rel), "utf8"),
     vorschauDatei,
     // intern fuer Werkzeuge
-    _office, _officeAendern, _entwurfSenden, _gedaechtnis, _delegieren, _mandantDir: mDir, _gehirn: gehirn, _gruender: gruender, _firmaGruenden, _mitarbeiterEinstellen, firmaAnlegen, firmaStatus,
+    _office, _officeAendern, _entwurfSenden, _gedaechtnis, _delegieren, _mandantDir: mDir, _gehirn: gehirn, _gruender: gruender, _firmaGruenden, _mitarbeiterEinstellen, firmaAnlegen, firmaStatus, agentPaket, agentProgramm, agentImportieren,
     ideenListe: (tid, o) => { mandantLaden(tid); return gruender.liste(tid, o); },
     ideeStatus: (tid, id, st, akteur) => gruender.status(tid, id, st, akteur),
     gegruendeteFirmen: (tid) => mandanten().map((m) => ({ m, v: liesJson(datei(m.id, "mandant.json"), {}) })).filter((x) => x.v.gegruendet && x.v.gegruendet.von === tid).map((x) => ({ id: x.m.id, name: x.m.name, am: x.v.gegruendet.am, idee: x.v.gegruendet.idee, agenten: agentenLaden(x.m.id).map((g) => ({ name: g.name, rolle: g.rolle })) })),

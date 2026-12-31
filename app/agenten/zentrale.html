@@ -298,7 +298,7 @@ SEITE.agenten = async () => {
   if (S.agentId) return studio();
   const a = (await mApi("/agenten")).agenten;
   const lauf = (S.daten.uebersicht || {}).laeufe || [];
-  return kopf("Agenten", "Deine digitalen Mitarbeiter: Identität, Persönlichkeit, Wissen und Rechte.", `<button class="knopf pri" data-neuagent>＋ Neuer Agent</button>`) +
+  return kopf("Agenten", "Deine digitalen Mitarbeiter: Identität, Persönlichkeit, Wissen und Rechte.", `<button class="knopf" data-agimport>⬆ Agent importieren</button><button class="knopf pri" data-neuagent>＋ Neuer Agent</button>`) +
     (a.length ? `<div class="agenten">${a.map((x) => `<div class="agent" style="--glow:${x.avatar.farbe}26" data-agent="${x.id}">
       ${lauf.some((l) => l.agentId === x.id && ["laeuft", "wartet"].includes(l.status)) ? '<span class="chip lauf aktivpunkt"><span class="punkt puls"></span>aktiv</span>' : ""}
       ${avatarSvg(x.avatar, x.name, 112)}<div class="name">${esc(x.name)}</div><div class="rolle">${esc(x.rolle)}</div>
@@ -361,7 +361,10 @@ async function studio() {
       <textarea class="e" style="margin-top:6px" rows="2" data-ghtext="${e.id}">${esc(e.text)}</textarea>
       <div class="zeile" style="gap:6px;margin-top:6px"><button class="knopf klein" data-ghspeichern="${e.id}">Speichern</button><button class="knopf klein gefahr" data-ghweg="${e.id}">Löschen</button></div></div>`).join("") : '<div class="leer" style="margin-top:10px">Noch leer. Das Gehirn füllt sich nach dem ersten Auftrag automatisch.</div>'}`;
   }
-  if (tab === "identitaet") body = startklar + `
+  const mitnehmen = tab === "identitaet" && S.agentId !== "neu" ? `<div class="karte" style="margin-bottom:14px;padding:12px" data-mitnehmen><b>⬇ Agent mitnehmen</b>
+    <div class="mut klein" style="margin-top:4px">Mit Team und Gehirn. <b>Programm</b>: läuft alleine auf jedem Computer mit Node.js (eigener KI-Schlüssel, Werkzeuge: Dateien, Terminal, Web, Gedächtnis, Team). <b>Sicherung</b>: zum Wiederherstellen oder für eine andere NEMESIS-Installation.</div>
+    <div class="zeile" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="knopf pri" data-agprogramm="${E.id}">⬇ Als Programm (.js)</button><button class="knopf" data-agpaket="${E.id}">⬇ Sicherung (.json)</button></div></div>` : "";
+  if (tab === "identitaet") body = startklar + mitnehmen + `
     ${S.agentId === "neu" ? `<div class="karte" style="margin-bottom:14px;border-color:var(--lila)"><h3>✨ Agent aus Beschreibung</h3>
       <div class="mut klein">Beschreibe, was der Agent können soll. NEMESIS entwirft Rolle, Arbeitsweise, Werkzeuge und Rechte. Du prüfst alles und speicherst selbst.</div>
       <textarea class="e" id="genText" rows="3" style="margin-top:8px" placeholder="Zum Beispiel: Ein Coding-Agent wie Cursor, der Websites und Web-Apps baut, alles testet und Fehler selbst behebt.">${esc(S.genText || "")}</textarea>
@@ -1014,6 +1017,20 @@ function binde() {
       if ("wsauftrag" in d) {
         const ziel = $("#wsAuftrag").value.trim(); if (ziel.length < 10) return toast("Beschreibe in mindestens einem Satz, was gebaut werden soll");
         const r = await mApi("/laeufe", { agentId: $("#wsAgent").value, ziel, stunden: +$("#wsStd").value, projekt: S.wsProjekt }); toast("Agent legt los"); return zeichne();
+      }
+      if (d.agprogramm || d.agpaket) {
+        const h = {}; if (TOKEN) h.Authorization = "Bearer " + TOKEN;
+        const r = await fetch(API + "/m/" + S.tid + "/agenten/" + (d.agprogramm || d.agpaket) + (d.agprogramm ? "/programm" : "/paket"), { headers: h, credentials: "same-origin" });
+        if (!r.ok) return toast("Download fehlgeschlagen");
+        const name = d.agprogramm ? ((r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/) || [0, "agent.js"])[1] : "agent-" + d.agpaket + ".json";
+        const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = name; a.click();
+        if (d.agprogramm) modal(`<h2 style="margin-top:0">So startest du den Agenten</h2><ol class="klein" style="line-height:1.7;padding-left:18px"><li>Node.js installieren (nodejs.org), falls noch nicht da.</li><li>Einen KI-Schlüssel setzen, z.B. <code>DEEPSEEK_API_KEY=…</code> oder <code>GROQ_API_KEY=…</code>.</li><li>Im Terminal: <code>node ${esc(name)} "Dein Auftrag"</code></li></ol><div class="mut klein">Der Agent arbeitet nur in seinem Arbeitsordner und fragt vor jedem Terminal-Befehl. Hilfe: <code>node ${esc(name)} --hilfe</code></div><div class="zeile" style="margin-top:12px"><button class="knopf" data-zu>OK</button></div>`);
+        return;
+      }
+      if ("agimport" in d) {
+        const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".json,application/json";
+        inp.onchange = async () => { try { const p = JSON.parse(await inp.files[0].text()); const r = await mApi("/agenten/import", p); toast(r.agent.name + " importiert" + (r.team.length ? " (mit " + r.team.length + " Team-Mitgliedern)" : "")); zeichne(); } catch (e) { toast("Import fehlgeschlagen: " + e.message); } };
+        inp.click(); return;
       }
       if ("wszip" in d) {
         const h = {}; if (TOKEN) h.Authorization = "Bearer " + TOKEN;

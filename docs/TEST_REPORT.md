@@ -1,5 +1,7 @@
 # Testbericht (tatsächliche Ergebnisse)
 
+**31.12.2026 (Agenten mitnehmen):** `npm test` 155 bestanden / 0 fehlgeschlagen / 3 übersprungen (neu: `einzelagent.test.js`, API-Test).
+
 **31.12.2026 (Welt-Upgrade):** `npm test` 153 bestanden / 0 fehlgeschlagen / 3 übersprungen (neu: `welt-echt.test.js`).
 
 **31.12.2026:** `npm test` 152 bestanden / 0 fehlgeschlagen / 3 übersprungen (neu: `gruender.test.js` 3, Gründer-API).

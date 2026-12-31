@@ -174,6 +174,15 @@ function createHttp(engine, opt) {
         return sende(res, 200, { lauf: rest }), true;
       }
       if ((x = q.match(/^\/laeufe\/(l[0-9a-f]{12})\/feedback$/)) && POST) return sende(res, 200, engine.feedback(tid, x[1], await lies(req), A)), true;
+      // Agenten mitnehmen: Paket (JSON), eigenstaendiges Programm (.js), Import
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/paket$/)) && !POST) return sende(res, 200, engine.agentPaket(tid, x[1])), true;
+      if ((x = q.match(/^\/agenten\/(ag[0-9a-f]{12})\/programm$/)) && !POST) {
+        const pr = engine.agentProgramm(tid, x[1]);
+        const dn = "agent-" + (String(pr.name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "nemesis") + ".js";
+        res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Content-Disposition": 'attachment; filename="' + dn + '"', "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+        res.end(pr.skript); return true;
+      }
+      if (q === "/agenten/import" && POST) return sende(res, 200, engine.agentImportieren(tid, await lies(req, 8 * 1048576), A)), true;
       // Gruender: Ideen-Pipeline und gegruendete Firmen
       if (q === "/ideen" && !POST) return sende(res, 200, { ideen: engine.ideenListe(tid, { status: String(url.searchParams.get("status") || "") }), firmen: engine.gegruendeteFirmen(tid) }), true;
       if ((x = q.match(/^\/ideen\/(i[0-9a-f]{10})\/status$/)) && POST) { const b = await lies(req); return sende(res, 200, { idee: engine.ideeStatus(tid, x[1], String(b.status || ""), A) }), true; }

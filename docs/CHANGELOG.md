@@ -2,6 +2,21 @@
 
 Alle Änderungen liegen auf dem Entwicklungsbranch `ccr-45791acd-iy1q1j`; `main` (Produktion) ist unverändert.
 
+## 31.12.2026: Agenten mitnehmen (Programm, Sicherung, Import)
+- **Avatar Studio → Identität → „⬇ Agent mitnehmen“**:
+  - **Als Programm (.js):** eine einzige Datei ohne Abhängigkeiten (Node ≥ 18) mit Agent, Team und Gehirn. Start mit `node agent-name.js "Auftrag"` oder als Gespräch ohne Auftrag. `--info`, `--hilfe`, `--agent <Team-Mitglied>`, `--ordner`, `--autonom`.
+    - KI mit eigenem Schlüssel: `DEEPSEEK_API_KEY` (deepseek-flash), `GROQ_API_KEY` (llama-3.3-70b-versatile) oder `NEMESIS_KI_URL/_KEY/_MODELL` für jeden OpenAI-kompatiblen Anbieter. Endpunkte wie in INTEGRATIONS.md.
+    - Werkzeuge nach den Rechten des Agenten: Dateien (liste, lesen, schreiben, ersetzen), Terminal, Web lesen, Gedächtnis (wächst in `.gehirn-<name>.json`), Team-Delegation (eine Ebene).
+    - Sicherheit: Alles bleibt im Arbeitsordner (Pfadschutz). Terminal-Befehle und Werkzeuge mit Recht „bestaetigung“ fragen vorher (j/n), ausser mit `--autonom`. Ohne Eingabe wird abgelehnt. Keine Schlüssel im Gedächtnis.
+  - **Sicherung (.json):** Format `nemesis-agent-1` mit Agent, Team und Gehirn, ohne interne Daten.
+- **Agenten → „⬆ Agent importieren“:** stellt ein Paket in jedem Bereich wieder her. Das Team wird neu verknüpft, das Gehirn übernommen, doppelte Namen eindeutig gemacht.
+- API: `GET /agenten/<id>/paket`, `GET /agenten/<id>/programm` (Download), `POST /agenten/import`.
+- Tests: `tests/einzelagent.test.js` (echter Node-Prozess gegen lokalen OpenAI-kompatiblen Testserver):
+  - Datei, Terminal nur mit Erlaubnis, Pfadschutz (Gegenprobe ohne Schutz → rot), Delegation an ein Team-Mitglied, Gehirn gespeichert;
+  - API-Test (fremder Bereich 403);
+  - Browser bei 375 px: Download und Anleitung.
+- Nicht getestet: das Programm mit echtem DeepSeek/Groq (kein Schlüssel in der Entwicklungsumgebung).
+
 ## 31.12.2026: 3D-Welt-Upgrade: Welt-Firmen werden echte Agenten-Firmen
 - Neuer Bereich in der Firmenansicht der Welt: **„👑 Zur echten Firma machen“** (`POST /welt/firma/echt`, nur mit Zugang).
   - Legt in der Zentrale einen eigenen Bereich (Mandant) an. Der Welt-Gründer wird dort Gründer-CEO-Agent mit echten Werkzeugen.

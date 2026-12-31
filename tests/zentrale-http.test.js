@@ -205,3 +205,17 @@ test("Gruender-API: Ideen und Firmen nur im eigenen Mandanten; Status aendern", 
   assert.strictEqual(r.j.agenten[0].name, "Atlas", "Vorlage gruender im Katalog");
   assert.strictEqual((await f("POST", "/zentrale/api/m/" + C.mandant.id + "/ideen/i0000000000/status", { status: "favorit" }, C.token)).status, 404);
 });
+
+test("Agenten mitnehmen ueber die API: Paket, Programm-Download, Import, fremder Bereich gesperrt", async () => {
+  const C = (await f("POST", Z + "/zentrale/api/mandanten", { name: "Mitnahme Eta", demo: false, agenten: ["gruender"] })).j;
+  const D = (await f("POST", Z + "/zentrale/api/mandanten", { name: "Mitnahme Theta", demo: false })).j;
+  const ag = (await f("GET", "/zentrale/api/m/" + C.mandant.id + "/agenten", null, C.token)).j.agenten[0];
+  const p = await f("GET", "/zentrale/api/m/" + C.mandant.id + "/agenten/" + ag.id + "/paket", null, C.token);
+  assert.strictEqual(p.status, 200); assert.strictEqual(p.j.format, "nemesis-agent-1"); assert.strictEqual(p.j.agent.name, "Atlas");
+  const pr = await f("GET", "/zentrale/api/m/" + C.mandant.id + "/agenten/" + ag.id + "/programm", null, C.token);
+  assert.strictEqual(pr.status, 200); assert.match(pr.h.get("content-disposition"), /filename="agent-atlas\.js"/); assert.match(pr.t, /^#!\/usr\/bin\/env node/);
+  assert.strictEqual((await f("GET", "/zentrale/api/m/" + C.mandant.id + "/agenten/" + ag.id + "/programm", null, D.token)).status, 403);
+  const im = await f("POST", "/zentrale/api/m/" + D.mandant.id + "/agenten/import", p.j, D.token);
+  assert.strictEqual(im.status, 200, im.t); assert.strictEqual(im.j.agent.name, "Atlas");
+  assert.strictEqual((await f("POST", "/zentrale/api/m/" + D.mandant.id + "/agenten/import", { format: "falsch" }, D.token)).status, 400);
+});
